@@ -1,0 +1,75 @@
+import type { Flashcard } from "../lib/types";
+
+let n = 0;
+function c(unit: number, topic: string, front: string, back: string): Flashcard {
+  n++;
+  return { id: `c${unit}-${String(n).padStart(3, "0")}`, unit, topic, front, back, source: "base" };
+}
+
+export const BASE_CARDS: Flashcard[] = [
+  // Unidad I
+  c(1, "1.1", "Abierta vs. a distancia: ¿cuál es la diferencia?", "Abierta = flexibilidad de ingreso, tiempo, lugar y ritmo. A distancia = separación física docente-estudiante y comunicación mediada. Pueden combinarse."),
+  c(1, "1.1", "Open University: año y por qué importa", "Reino Unido, 1969 (alumnos desde 1971). Modelo mundial de universidad abierta: sin requisitos académicos de ingreso y con materiales multimedia (impresos + radio y TV)."),
+  c(1, "1.1", "SUA de la UNAM: fecha y rector", "25 de febrero de 1972, rector Pablo González Casanova. En 1997 se integra como SUAyED."),
+  c(1, "1.2", "Definición de EaD de García Aretio (núcleo)", "Sistema tecnológico de comunicación bidireccional (multidireccional), que puede ser masivo, basado en recursos didácticos y el apoyo de una organización y tutoría que, separados físicamente de los estudiantes, propician un aprendizaje independiente (cooperativo)."),
+  c(1, "1.2", "Hitos: 1728 · 1840 · 1858 · 1892", "1728 Caleb Phillips (taquigrafía por correo, Boston) · 1840 Isaac Pitman (taquigrafía por correspondencia) · 1858 exámenes externos de la Univ. de Londres · 1892 Univ. de Chicago crea departamento por correspondencia."),
+  c(1, "1.2.1", "Los 5 factores de García Aretio", "1) Avances sociopolíticos 2) Aprender a lo largo de la vida 3) Carestía de los sistemas convencionales 4) Avances en ciencias de la educación 5) Transformaciones tecnológicas. (S-V-C-E-T)"),
+  c(1, "1.2.2", "Las tres generaciones de la EaD", "1) Correspondencia (impresos por correo) 2) Multimedia/telecomunicaciones (radio, TV, audio, video; Open University) 3) Telemática (informática + telecomunicaciones, Internet)."),
+  c(1, "1.2.2", "Taylor (1999): cinco modelos", "Correspondencia, multimedia, teleaprendizaje, aprendizaje flexible y aprendizaje flexible inteligente."),
+  c(1, "1.3", "La 'tríada' de Sangrà (2002)", "Educación a distancia + educación presencial + usos de la tecnología. Las fronteras se difuminan (modelos mixtos); lo decisivo es el modelo pedagógico centrado en el estudiante."),
+  c(1, "1.3", "Síncrona vs. asíncrona", "Síncrona: en tiempo real (videoconferencia, chat). Asíncrona: sin coincidir en el tiempo (foro, correo, tareas)."),
+  c(1, "1.4", "Carnoy (2004) sobre las TIC", "Su impacto en el aula fue menor al prometido; aportan más en la EaD, la formación docente y la gestión. Riesgo: brecha digital."),
+  c(1, "1.4", "Salinas (2004): eje de la innovación con TIC", "La flexibilidad (tiempos, espacios, recursos, comunicación) y el cambio de roles: profesor guía, alumno activo, institución flexible."),
+  c(1, "1.5", "Pilares de la EaD", "Estudiante · asesor/tutor · materiales y contenidos · comunicación · organización institucional · evaluación."),
+  c(1, "1.5", "Cuatro pilares de Delors (UNESCO, 1996)", "Aprender a conocer, a hacer, a vivir juntos y a ser."),
+  c(1, "1.6", "3 mitos de la EaD con TIC", "1) La tecnología por sí sola mejora el aprendizaje. 2) La EaD siempre es más barata. 3) Interactividad técnica = interacción pedagógica. (También: las TIC democratizan automáticamente; la tecnología es neutral.)"),
+  c(1, "1.7", "¿Quién hace EaD en México? (actores)", "Públicas (UNAM SUAyED, UDGVirtual, IPN Polivirtual, UPN), privadas (Tec de Monterrey 1989), gobierno (Telesecundaria, Prepa Abierta, ILCE, EDUSAT, UnADM, MéxicoX) y organismos (ANUIES, ECOESAD)."),
+  c(1, "1.8", "Plan Maestro de ES Abierta y a Distancia", "ANUIES, 2001. 'Líneas estratégicas para su desarrollo': cobertura con calidad, cooperación interinstitucional, formación de recursos humanos, infraestructura y normatividad."),
+  c(1, "1.10", "SINED", "Sistema Nacional de Educación a Distancia: iniciativa de la ANUIES (2007-2008) para articular instituciones, programas, recursos y servicios de EaD en una red nacional."),
+  c(1, "1.11", "MOOC: significado y origen", "Massive Open Online Course. Término de 2008 (Cormier y Alexander) para el curso CCK08 de Siemens y Downes. 2012: Coursera, Udacity, edX."),
+  c(1, "1.11", "MéxicoX", "Plataforma de MOOC de la SEP, lanzada el 23 de junio de 2015, basada en Open edX y operada por la DGTVE. Su constancia vale 30 % de la Unidad II."),
+  c(1, "1.11", "cMOOC vs. xMOOC", "cMOOC: conectivista, aprendizaje en red y contenido de los participantes. xMOOC: estructura tradicional (videos + cuestionarios automáticos)."),
+  c(1, "1.12", "Repositorio vs. metaconector", "Repositorio: almacena recursos con metadatos. Metaconector: busca e indexa REA de muchos repositorios (p. ej., Temoa del Tec de Monterrey)."),
+  c(1, "1.12", "Las 5R de los REA (Wiley)", "Retener, reutilizar, revisar, remezclar y redistribuir."),
+  // Unidad II
+  c(2, "2.1", "Roles del tutor en línea (Berge, 1995)", "Pedagógico, social, organizativo (de gestión) y técnico."),
+  c(2, "2.1", "Nuevo rol del estudiante a distancia", "Autónomo y autorregulado: planea, monitorea y evalúa su aprendizaje; gestiona su tiempo; participa activamente; tiene competencias digitales."),
+  c(2, "2.2", "Tipos de tutoría por criterio", "Participantes: individual/grupal · Tiempo: síncrona/asíncrona · Medio: presencial/telefónica/en línea · Función: académica/orientación/administrativa · Iniciativa: proactiva/reactiva."),
+  c(2, "2.3", "5 retos del tutor a distancia", "Deserción y rezago · sentido de pertenencia · retroalimentación oportuna · brecha digital · comunicación escrita empática (también integridad académica y normatividad incompleta)."),
+  c(2, "2.4", "SUAyED: asesor vs. tutor", "Asesor: responsable de la asignatura (contenido, actividades, evaluación). Tutor: acompaña la trayectoria (adaptación, organización, permanencia)."),
+  c(2, "2.5", "UnADM: origen", "Programa ESAD de la SEP (2009) → decreto DOF 19 ene 2012: UnADM como órgano desconcentrado de la SEP con autonomía técnica, académica y de gestión."),
+  c(2, "2.5", "UnADM: figuras docentes", "Docente en línea (imparte y evalúa la asignatura) y tutor (acompaña la trayectoria)."),
+  c(2, "2.6", "CECAD", "Centro de Educación Continua, Abierta y a Distancia de la UABJO (Santa Cruz Xoxocotlán). Creado con la UNAM (SUAyED), el gobierno de Oaxaca y la Fundación Alfredo Harp Helú."),
+  c(2, "2.7.1", "Art. 3° (2019): características de la educación del Estado", "Pública, universal, inclusiva, laica y gratuita. Criterios: democrática, nacional, equitativa, inclusiva, intercultural, integral y de excelencia."),
+  c(2, "2.7.2", "LGE vigente", "DOF 30 sep 2019. Modalidades escolarizada, no escolarizada y mixta. TIC: Capítulo XI, arts. 84-86."),
+  c(2, "2.7.3", "PND 2019-2024: ejes", "Política y Gobierno · Política Social (aquí está la educación) · Economía."),
+  c(2, "2.7.4", "PSE 2020-2024: 6 objetivos", "1) Equitativa, inclusiva, intercultural e integral 2) Excelencia 3) Revalorizar a docentes 4) Entornos favorables 5) Cultura física y deporte 6) Rectoría del Estado y participación."),
+  c(2, "2.8", "LGES 2021", "DOF 20 abr 2021. Modalidades: escolarizada, no escolarizada, mixta y dual. Crea CONACES y SEAES. Gratuidad progresiva."),
+  c(2, "2.9", "Habeas data y derechos ARCO", "Derecho a conocer, actualizar, corregir y proteger los datos personales. ARCO: Acceso, Rectificación, Cancelación, Oposición."),
+  c(2, "2.9", "CPF: artículos clave del entorno digital", "211 bis 1-7: acceso ilícito a sistemas · 424 y ss.: derechos de autor (424 bis piratería) · 200-201: corrupción de menores · 202 y 202 bis: pornografía infantil · 199 septies: grooming."),
+  // Unidad III
+  c(3, "3.1", "Momentos de la evaluación", "Diagnóstica (inicio), formativa (durante), sumativa (final)."),
+  c(3, "3.1", "Agentes de la evaluación", "Autoevaluación (uno mismo), coevaluación (pares), heteroevaluación (docente)."),
+  c(3, "3.1.1", "WebQuest: autor y componentes", "Bernie Dodge, 1995 (SDSU). Introducción, tarea, proceso, recursos, evaluación (rúbrica) y conclusión."),
+  c(3, "3.1.2", "¿Por qué evaluar con wiki?", "El historial de versiones muestra el aporte individual en un producto colectivo; favorece coevaluación. Creador: Ward Cunningham (1995)."),
+  c(3, "3.1.3", "Mapa conceptual (Novak)", "Conceptos + palabras de enlace = proposiciones, en jerarquía. Basado en el aprendizaje significativo de Ausubel. Herramienta: Bubbl.us."),
+  c(3, "3.1.5", "Rúbrica analítica vs. holística", "Analítica: cada criterio por separado, retroalimentación detallada. Holística: una valoración global, más rápida."),
+  c(3, "3.1.7", "CoRubrics", "Complemento de Google Sheets (Jaume Feliu) para evaluar con rúbricas: autoevaluación, coevaluación y docente; envía resultados por correo."),
+  c(3, "3.1.8", "Glosario vs. base de datos (Moodle)", "Glosario: términos y definiciones (enlace automático). Base de datos: colección de registros con campos definidos (texto, imagen, URL, archivo)."),
+  c(3, "3.2", "Lista de cotejo vs. escala estimativa", "Lista de cotejo: presencia/ausencia (sí/no). Escala estimativa: grado en que aparece el rasgo."),
+  c(3, "3.3", "Niveles de Kirkpatrick", "Reacción, aprendizaje, comportamiento (transferencia) y resultados."),
+  c(3, "3.4", "Comunidad de indagación", "Garrison, Anderson y Archer (2000): presencia cognitiva, social y docente."),
+  // Unidad IV
+  c(4, "4.1", "Elementos de un AVA (Herrera Batista)", "Constitutivos: medios de interacción, recursos, factores ambientales y psicológicos. Conceptuales: diseño instruccional y diseño de interfaz."),
+  c(4, "4.1", "Modelo ADDIE", "Análisis → Diseño → Desarrollo → Implementación → Evaluación."),
+  c(4, "4.2", "Criterios para elegir un LMS", "Licencia/costo, funciones pedagógicas, usabilidad y accesibilidad, escalabilidad y soporte, integración (SCORM, LTI), seguridad y privacidad."),
+  c(4, "4.2.1", "FirstClass", "SoftArc, Canadá, 1990. Groupware de correo y conferencias; usado por la Open University. Comercial."),
+  c(4, "4.2.2", "Blackboard", "EE. UU., 1997. Comercial. Compró WebCT (2006) y ANGEL (2009). Producto: Blackboard Learn."),
+  c(4, "4.2.3", "WebCT", "Murray Goldberg, Univ. de British Columbia, 1995-96. Comercial. Absorbida por Blackboard en 2006."),
+  c(4, "4.2.4", "eCollege", "EE. UU., 1996. Plataforma y servicios para programas en línea completos. Comprada por Pearson en 2007."),
+  c(4, "4.2.5", "Claroline", "Univ. católica de Lovaina (Bélgica), 2001. Libre (GPL), PHP/MySQL. Origen de Dokeos."),
+  c(4, "4.2.6", "Moodle", "Martin Dougiamas, 2002. Libre (GPL). Constructivismo social. Foro, tarea, cuestionario, glosario, wiki, base de datos, taller."),
+  c(4, "4.2.7", "Google Classroom", "Agosto 2014. Google Workspace for Education. Integra Drive, Docs, Forms y Meet; clases con código."),
+  c(4, "4.2.8", "Microsoft Teams", "2017, Microsoft 365. Equipos, canales, chat, tareas, videollamadas, OneNote Class Notebook."),
+  c(4, "4.2.9", "Dokeos", "2004, Thomas De Praetere, fork de Claroline. Libre. En 2010 dio origen a Chamilo."),
+];

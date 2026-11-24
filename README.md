@@ -1,0 +1,89 @@
+# Cuaderno EAD
+
+Plataforma de estudio **para dos personas** de la unidad formativa **Educación Abierta y a Distancia** (EDC-EAD-07, Licenciatura en Ciencias de la Educación, ICE-UABJO, 7° semestre, ciclo 2026-2027).
+
+Funciona como un cuaderno tipo Notion y además **crea cuestionarios, simulacros de examen, tarjetas de memoria e infografías** a partir de los apuntes.
+
+## Qué incluye
+
+| Sección | Qué hace |
+| --- | --- |
+| **Apuntes** | 42 páginas con los temas del programa (Unidades I a IV), la guía del curso y una página por unidad con fechas y criterios. Editor por bloques: escribe `/` para insertar títulos, listas, tablas, casillas o citas. Se pueden crear páginas y subpáginas propias. |
+| **Cuestionarios** | ≈130 preguntas del temario con explicación y enlace al apunte. Modos: repaso inteligente (prioriza errores y preguntas no vistas), aleatorio y solo errores. Botón «Practicar» en cada tema. |
+| **Simulacro y duelo** | Examen con tiempo y sin retroalimentación hasta entregar. En **duelo** ambas personas responden el mismo examen y se comparan aciertos y tiempo. Versión imprimible con clave de respuestas (solo en la versión web). |
+| **Tarjetas** | ≈60 tarjetas base más las que salen solas de los apuntes (cada línea `**Término**: definición`). Repetición espaciada **FSRS** con calendario independiente por persona y máximo 20 nuevas al día. |
+| **Infografías** | 10 infografías listas y 5 plantillas (línea del tiempo, pasos, conceptos, pilares, comparación). Se crean desde cero, desde un apunte o con IA, y se descargan en PNG. |
+| **Generar con IA** | Convierte un apunte o un texto pegado (lectura, diapositivas) en preguntas, tarjetas o una infografía. Todo se revisa antes de guardarlo. También hay generación **sin IA**. |
+| **Progreso compartido** | Dominio por unidad, temas a reforzar, racha de estudio, historial y duelos de ambas personas. |
+| **Inicio** | Cuenta regresiva a las entregas reales del curso y a la fecha del examen, tarjetas del día y siguiente tema por leer. |
+
+La investigación de herramientas similares (Notion, NotebookLM, Anki, Quizlet, Knowt, RemNote, Kahoot, Piktochart y otras) que guió el diseño está en [`docs/investigacion-herramientas.md`](docs/investigacion-herramientas.md).
+
+## Cómo comparten los datos las dos personas
+
+Los apuntes, preguntas, tarjetas e infografías son **compartidos**; el avance (intentos, tarjetas, páginas leídas) se guarda **por persona**. Cada dispositivo recuerda quién lo usa.
+
+Hay tres modos de guardado, y la app elige sola el que corresponde:
+
+1. **Artifact de Claude** (recomendado, sin configurar nada): la app publicada como Artifact usa la base de datos compartida del Artifact y se actualiza en vivo. La dueña o el dueño comparte el Artifact con la otra persona con permiso de **Colaborador** (o Editor). La IA usa la cuenta de Claude de quien la utiliza.
+2. **GitHub Pages + Supabase** (gratis): en *Ajustes → Compartir* se pegan la URL y la clave pública de un proyecto de Supabase y un código de espacio. El script de la tabla está en [`docs/supabase.sql`](docs/supabase.sql) y también dentro de la app.
+3. **Solo este navegador**: sin configurar nada; útil para una sola computadora. Con *Ajustes → Respaldo* se puede descargar e importar todo en JSON.
+
+## Usarla en tu computadora
+
+Requisitos: Node.js 20 o superior.
+
+```bash
+npm install
+npm run dev        # abre http://localhost:5173
+npm run build      # versión para publicar en dist/
+```
+
+## Publicar en GitHub Pages
+
+1. En GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. Haz *merge* a `main` (o ejecuta manualmente el flujo **Publicar en GitHub Pages** desde la pestaña *Actions*).
+3. La dirección aparece en el resumen del flujo (`https://<usuario>.github.io/<repositorio>/`).
+
+> GitHub Pages es gratuito en repositorios públicos. En repositorios privados requiere un plan de pago.
+
+## Versión Artifact de Claude
+
+```bash
+npm run build:artifact   # genera dist-artifact/cuaderno-ead.html (un solo archivo)
+```
+
+Ese archivo se publica como Artifact con las capacidades `db`, `user`, `sample` y `downloads`.
+
+## IA opcional en la versión web
+
+En *Ajustes → IA* se puede pegar una clave de la API de Claude. Se guarda **solo en ese navegador** (nunca se sincroniza ni se sube al repositorio) y las solicitudes van directo a la API desde el navegador. Sin clave, la generación sin IA sigue disponible.
+
+## Estructura
+
+```
+src/
+  data/            contenido: temario, apuntes (notes/*.md), preguntas, tarjetas, infografías
+  lib/             almacenamiento y sincronización, FSRS, generadores, IA, exportación
+  components/      editor tipo Notion (BlockNote), infografías, tarjetas de pregunta, UI
+  views/           Inicio, Apuntes, Cuestionarios, Simulacro y duelo, Tarjetas, Infografías,
+                   Generar, Progreso, Ajustes, Investigación
+docs/              investigación de herramientas y SQL de Supabase
+scripts/           conversión del build a formato Artifact
+```
+
+### Agregar contenido
+
+- **Apuntes base**: edita `src/data/notes/u1.md` … `u4.md`. Cada página empieza con
+  `<!-- page id="u1-01" code="1.1" title="…" -->`. Escribe definiciones como `- **Término**: definición` para que se conviertan en tarjetas y preguntas automáticas.
+- **Preguntas base**: `src/data/questions.ts` (`mc(...)` para opción múltiple, `vf(...)` para verdadero/falso).
+- **Tarjetas base**: `src/data/cards.ts`.
+- **Infografías base**: `src/data/infographics.ts`.
+
+## Aviso sobre el contenido
+
+Los apuntes resumen las lecturas del programa y fuentes públicas consultadas en noviembre de 2026. Los datos que conviene confirmar con el facilitador (artículos de ley citados en el programa, el listado de pilares de Roquet García, el tema 4.2.10) están marcados dentro de cada página.
+
+## Tecnologías
+
+React 19 · Vite · TypeScript · [BlockNote](https://www.blocknotejs.org/) (editor) · [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (repetición espaciada) · html-to-image (PNG) · Anthropic SDK (IA opcional).
