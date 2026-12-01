@@ -17,6 +17,8 @@ Funciona como un cuaderno tipo Notion y además **crea cuestionarios, simulacros
 | **Progreso compartido** | Dominio por unidad, temas a reforzar, racha de estudio, historial y duelos de ambas personas. |
 | **Inicio** | **Plan de hoy** (reparte los temas sin leer entre los días que faltan y se marca solo al cumplirse), cuenta regresiva a las entregas reales del curso y a la fecha del examen, tarjetas del día y siguiente tema por leer. |
 
+El documento de diseño para retomar el proyecto sin leer todo el código está en [`elephant.md`](elephant.md) (método elephant-goldfish).
+
 La investigación de herramientas similares (Notion, NotebookLM, Anki, Quizlet, Knowt, RemNote, Kahoot, Piktochart y otras) que guió el diseño está en [`docs/investigacion-herramientas.md`](docs/investigacion-herramientas.md).
 
 ## Cómo comparten los datos las dos personas

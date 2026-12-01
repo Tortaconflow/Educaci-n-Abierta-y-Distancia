@@ -1,0 +1,134 @@
+# Cuaderno EAD — documento de diseño (elephant.md)
+
+> Verificado contra el commit `9667906` de la rama `claude/intelligent-galileo-5rqoxm`, con el árbol de trabajo limpio (sin cambios sin confirmar), el 1 de diciembre de 2026. Las citas usan `ruta:línea` de ese commit.
+
+## The Problem — el problema
+
+Dos estudiantes de 7° semestre de la Licenciatura en Ciencias de la Educación (ICE-UABJO, Oaxaca) preparan juntos la unidad formativa **Educación Abierta y a Distancia** (clave EDC-EAD-07, ciclo 2026-2027). El programa del curso (secuencia didáctica en PDF del facilitador) tiene cuatro unidades, fechas de entrega fijas y criterios de evaluación; sus datos están capturados en `src/data/syllabus.ts:29` (`UNITS`) y `src/data/syllabus.ts:122` (`KEY_DATES`).
+
+Necesitan **un solo lugar** que haga lo que hoy está repartido entre varias herramientas (investigación en `docs/investigacion-herramientas.md`):
+
+1. Apuntes editables "como Notion", organizados con la numeración del temario, que ambas personas editan.
+2. Práctica: cuestionarios con explicación, simulacros con tiempo y retos entre las dos ("duelos").
+3. Memoria a largo plazo: tarjetas con repetición espaciada, con calendario **por persona**.
+4. Material visual: infografías exportables a PNG (también sirven para las evidencias del curso).
+5. Generación de preguntas, tarjetas e infografías a partir de los apuntes, con o sin IA.
+6. Ver el avance de ambas personas y las fechas reales del curso.
+
+Restricciones: sin servidor propio ni presupuesto; debe funcionar en celular; el contenido es compartido y el avance es individual; la IA es opcional.
+
+## The Technical Plan — componentes y cómo se relacionan
+
+Aplicación web de una sola página (SPA) en **React 19 + TypeScript + Vite**, sin backend propio. Todo el estado vive en documentos JSON agrupados en colecciones y se guarda mediante un "backend" intercambiable.
+
+```
+src/main.tsx ── StoreProvider (src/lib/store.tsx) ── App (src/App.tsx) ── vistas (src/views/*)
+                     │                                     │
+                     ├─ backends (src/lib/backends.ts)      └─ componentes (src/components/*)
+                     ├─ contenido base (src/data/*)
+                     └─ lógica pura (src/lib/generators.ts, srs.ts, stats.ts, ai.ts, exporter.ts)
+```
+
+### 1. Entrada y navegación — `src/main.tsx`, `src/App.tsx`
+- `src/main.tsx` monta `StoreProvider` → `ToastProvider` → `App`.
+- `src/App.tsx:21` (`NAV`) define el menú; `src/App.tsx:50` elige la vista según la ruta. Las rutas son **solo `#nombre`** (letras, números y guiones), porque es lo único que admite el Artifact de Claude: `#inicio`, `#apuntes`, `#n-<idPágina>`, `#cuestionario`, `#examen`, `#duelo-<idDuelo>`, `#tarjetas`, `#infografias`, `#i-<idInfografía>`, `#generar`, `#progreso`, `#ajustes`, `#acerca`. El enrutador es `useRoute` en `src/components/ui.tsx:121`.
+- `src/App.tsx:202` (`PageTree`) dibuja el árbol de páginas de la barra lateral; `src/App.tsx:267` (`WhoAreYou`) es el diálogo inicial que pregunta qué persona usa el dispositivo.
+- Para pasar parámetros entre vistas sin ensuciar la URL se usa `src/lib/intent.ts` (`setIntent`/`takeIntent`, válido 4 s: `src/lib/intent.ts:10`).
+
+### 2. Estado compartido — `src/lib/store.tsx`
+`StoreProvider` (`src/lib/store.tsx:102`) es el único dueño del estado. Expone el hook `useStore()` con datos derivados y acciones.
+
+- **Colecciones** (`src/lib/backends.ts:19`, tipos en `src/lib/types.ts`): `pages`, `questions`, `cards`, `infographics`, `progress`, `meta`, `duels`.
+  - Compartidas: `pages` (ediciones), `questions`/`cards`/`infographics` (lo que crean las personas), `duels`, `meta/main` (nombres de las dos personas y fecha del examen).
+  - Por persona: `progress/a` y `progress/b` (intentos, estado FSRS de cada tarjeta, páginas leídas, días con actividad). La persona activa (`a` o `b`) se guarda solo en el navegador (`ead:me`, `src/lib/store.tsx:27`).
+- **Contenido base + capas**: el contenido del temario vive en el código (`src/data/*`) y nunca se copia a la base; la base solo guarda lo que cambian las personas.
+  - Páginas: `src/lib/store.tsx:244` mezcla `BASE_PAGES` con las ediciones guardadas (mismo id = edición; id nuevo = página propia). "Restaurar original" borra la edición.
+  - Preguntas: base + guardadas; además `noteQuestions` (`src/lib/store.tsx:286`) se **generan al vuelo** de los apuntes.
+  - Tarjetas: base + guardadas + generadas de los apuntes (`src/lib/store.tsx:290`).
+  - Infografías: base con posibles ediciones + propias (`src/lib/store.tsx:303`).
+  - Qué páginas generan tarjetas/preguntas automáticas: `isStudyPage` (`src/lib/store.tsx:507`).
+- **Escritura** (`src/lib/store.tsx:189`): actualiza la pantalla de inmediato (optimista), registra el cambio en `pending` (`src/lib/store.tsx:114`) y lo envía con `send` (`src/lib/store.tsx:127`), opcionalmente tras una pausa (páginas 900 ms, infografías 600 ms, repaso de tarjetas 1500 ms). Mientras un cambio no se confirma, `overlay` (`src/lib/store.tsx:116`) lo superpone a lo que llega del servidor, para que un cambio de la otra persona no deshaga ni pise uno propio. Lo escrito antes de conectar se envía al conectar (`src/lib/store.tsx:153`).
+- **Duelos**: el documento `duels/<id>` guarda las preguntas y el tiempo; los resultados se **derivan** de los intentos de cada persona que tienen ese `duelId` (`src/lib/store.tsx:388`), porque cada persona solo escribe su propio `progress`.
+- **Estadísticas**: `qstats` (`src/lib/store.tsx:326`) cuenta aciertos/errores por pregunta y persona; `src/lib/stats.ts` calcula dominio por unidad/tema. Los intentos se limitan a 80 por persona (`src/lib/store.tsx:29`).
+- **Respaldo**: exportar/importar todo en JSON (`src/lib/store.tsx:423`).
+
+### 3. Backends de guardado — `src/lib/backends.ts`
+Interfaz `Backend` con `start(onDocs, onStatus)`, `put`, `remove`. El store elige uno al iniciar (`src/lib/store.tsx:153`):
+1. **Artifact de Claude** (`src/lib/backends.ts:97`): si la página corre dentro del visor de Claude (`inClaudeViewer`, `src/lib/backends.ts:84`) y `claude.use("db")` responde. Base compartida en vivo (`onSnapshot`), una escritura a la vez por documento. Para guardar, la otra persona necesita permiso de **Colaborador** o superior.
+2. **Supabase** (`src/lib/backends.ts:156`): si en *Ajustes* se configuraron URL, clave pública y "código de espacio". Usa la API REST de PostgREST con `fetch` (sin SDK) y consulta cambios cada 12 s y al volver a la pestaña. SQL de la tabla: `src/lib/backends.ts:214` y `docs/supabase.sql`.
+3. **Local** (`src/lib/backends.ts:42`): `localStorage` del navegador (claves `ead:v1:<colección>`); sincroniza pestañas con el evento `storage`.
+
+### 4. Contenido del curso — `src/data/`
+- `src/data/notes/u1.md` … `u4.md`: apuntes en Markdown. Cada página empieza con `<!-- page id="u1-01" code="1.1" title="…" -->`; el analizador está en `src/data/pages.ts:8` y la lista final en `src/data/pages.ts:94` (incluye la "Guía del curso" y una página resumen por unidad generadas desde `syllabus.ts`).
+- `src/data/questions.ts`: banco base (135 preguntas; `mc(...)` opción múltiple, `vf(...)` verdadero/falso).
+- `src/data/cards.ts` (61 tarjetas) y `src/data/infographics.ts` (10 infografías).
+- Algunas preguntas usan códigos de tema que comparten página; el mapeo está en `TOPIC_ALIAS` (`src/lib/store.tsx:490`) y `pageForTopic` (`src/lib/store.tsx:511`).
+
+### 5. Lógica pura — `src/lib/`
+- `src/lib/generators.ts`: generadores **sin IA**. Toda línea de apunte con forma `**Término**: definición` (`DEF_LINE`, `src/lib/generators.ts:11`) produce una tarjeta (`cardsFromPage`, `:27`) y una pregunta "¿a qué concepto corresponde?" con distractores de la misma unidad (`questionsFromPages`, `:39`). `infographicFromPage` (`:79`) elige plantilla según la forma del apunte (tabla → comparación, años → línea del tiempo, lista numerada → pasos, definiciones → conceptos, secciones → pilares). `assembleExam` (`:150`) arma exámenes con semilla; `weightedPick` (`:166`) prioriza errores y preguntas no vistas.
+- `src/lib/srs.ts`: repetición espaciada **FSRS** con la librería `ts-fsrs` (`:5`); `review` (`:43`); `dueToday` (`:73`) = repasos vencidos + hasta 20 nuevas por día (`NEW_PER_DAY`, `:72`); "dominada" = estabilidad ≥ 21 días (`:85`).
+- `src/lib/ai.ts`: IA opcional. `detectProvider` (`:25`): dentro del Artifact usa la capacidad `sample` (`callArtifact`, `:133`, cuenta de Claude de quien la usa); en la versión web usa la API de Claude con una clave guardada solo en ese navegador (`callApi`, `:149`, modelo en `:10`, salida con esquema JSON `SCHEMAS`, `:57`). `normalize` (`:189`) valida lo que regresa antes de guardarlo. En el build de Artifact el SDK se elimina por `IS_ARTIFACT_BUILD` (`:8`).
+- `src/lib/exporter.ts`: descargas. `saveFile` (`:7`) usa la capacidad `downloads` dentro del Artifact o un enlace de descarga en la web; `exportNodePng` (`:30`) convierte la infografía a PNG con `html-to-image`.
+
+### 6. Vistas y componentes
+- Vistas (`src/views/`): `Home.tsx` (Inicio: plan del día, fechas, dominio por unidad), `NotesIndex.tsx` y `NoteView.tsx` (apuntes), `Quiz.tsx` (cuestionarios), `Exam.tsx` (simulacro y duelos; `startDuel` en `src/views/Exam.tsx:39`, marcador en `:263`), `Flashcards.tsx`, `Infographics.tsx` (galería y editor), `Generate.tsx` (IA y sin IA), `ProgressView.tsx`, `Settings.tsx`, `About.tsx`.
+- `src/components/NoteEditor.tsx:18`: editor por bloques **BlockNote** (menú `/`). Guarda bloques y una copia en Markdown (para búsqueda y generadores); aplica cambios de la otra persona solo si no se está escribiendo (`src/components/NoteEditor.tsx:52`).
+- `src/components/InfographicView.tsx:6`: lienzo de 760 px con colores propios (no depende del tema) para exportar igual siempre; `FitStage` (`:93`) lo escala en pantalla.
+- `src/components/TodayPlan.tsx`: plan del día calculado (no se guarda).
+- `src/components/QuestionCard.tsx`, `src/components/ui.tsx` (iconos, modal, `ConfirmButton` en `:85` porque el Artifact no admite `confirm()`, avisos, ruta, tema).
+- Estilos: `src/styles.css` (tokens de color claro/oscuro en `:2`; lienzo de infografía en `:386`).
+
+## Alternatives — opciones consideradas
+
+- **Editor propio con `contentEditable`** — descartado: BlockNote da la experiencia de Notion (menú `/`, arrastrar bloques, tablas) en español y con licencia MPL-2.0. Costo aceptado: el bundle crece (la vista de apuntes se carga aparte con `lazy` en `src/App.tsx`).
+- **SM-2 (algoritmo clásico de Anki)** — descartado por FSRS, que según la documentación de Anki necesita menos repasos para la misma retención.
+- **Servidor propio o Firebase** — descartado: costo y mantenimiento. Se eligió Artifact de Claude (cero configuración, en vivo) y, para la versión web, Supabase opcional vía REST sin SDK.
+- **Guardar los apuntes base en la base de datos** — descartado: el contenido base vive en el código y la base solo guarda diferencias; así actualizar el temario no requiere migraciones y la base es pequeña.
+- **IA obligatoria** — descartado: sin IA la app sigue generando tarjetas, preguntas e infografías desde los apuntes.
+- **Resultados del duelo dentro de `duels/<id>`** — *reemplazado* (versión inicial, commit `342cbc7`): si las dos personas entregaban a la vez, una escritura pisaba la otra. Ahora se derivan de `progress/<persona>` (ver Duelos arriba); el campo `results` del documento queda solo como respaldo.
+- **Rutas con `#/ruta` o parámetros** — descartado: el Artifact solo transmite `#nombre`; los parámetros viajan por `src/lib/intent.ts`.
+
+## Detailed Implementation — mapa de archivos y comandos
+
+### Mapa de archivos
+| Ruta | Responsabilidad |
+| --- | --- |
+| `index.html` | Documento de la web: título y fuentes de Google Fonts |
+| `src/main.tsx` | Arranque de React y proveedores |
+| `src/App.tsx` | Barra lateral, árbol de páginas, búsqueda, rutas, diálogo de persona |
+| `src/styles.css` | Sistema visual (tokens, claro/oscuro, componentes, lienzo de infografía, impresión) |
+| `src/lib/types.ts` | Tipos de todos los documentos |
+| `src/lib/store.tsx` | Estado, mezcla de capas, escrituras, progreso, duelos, respaldo |
+| `src/lib/backends.ts` | Artifact `db`, Supabase REST, localStorage |
+| `src/lib/generators.ts` · `srs.ts` · `stats.ts` · `ai.ts` · `exporter.ts` · `intent.ts` · `util.ts` | Lógica pura descrita arriba |
+| `src/data/syllabus.ts` · `pages.ts` · `notes/*.md` · `questions.ts` · `cards.ts` · `infographics.ts` | Contenido del curso |
+| `src/views/*.tsx` · `src/components/*.tsx` | Interfaz |
+| `scripts/build-artifact.mjs` | Convierte el build de un solo archivo al formato que publica el Artifact (sin `<html>/<head>/<body>`) |
+| `vite.config.ts` | Dos salidas: `dist/` (web) y `dist-artifact/` (un solo HTML con `vite-plugin-singlefile`) |
+| `.github/workflows/deploy.yml` | Publica `dist/` en GitHub Pages al hacer push a `main` o a `claude/intelligent-galileo-5rqoxm` |
+| `docs/investigacion-herramientas.md` · `docs/supabase.sql` | Investigación de herramientas y SQL de Supabase |
+
+### Comandos (definidos en `package.json:7-13`)
+Requisito: Node.js reciente (probado con Node.js 22 y npm 10; Vite 8 no corre en versiones viejas de Node).
+```bash
+npm install
+npm run dev              # servidor de desarrollo (Vite) en http://localhost:5173
+npm run typecheck        # tsc --noEmit
+npm run build            # typecheck + build web en dist/
+npm run preview          # sirve dist/ localmente
+npm run build:artifact   # build de un solo archivo → dist-artifact/cuaderno-ead.html
+```
+No hay pruebas automatizadas en el repositorio; la verificación es `npm run typecheck` más pruebas manuales en navegador.
+
+### Publicación
+- **Web**: GitHub Pages con el flujo `.github/workflows/deploy.yml` (requiere activar *Settings → Pages → Source: GitHub Actions*).
+- **Artifact de Claude**: publicar `dist-artifact/cuaderno-ead.html` con las capacidades `db`, `sample` y `downloads`. Ambas personas comparten la misma base; la otra persona necesita permiso de Colaborador.
+
+### Cómo extender
+- Nuevo tema: agregar una página en `src/data/notes/uN.md` con su encabezado `<!-- page … -->`; escribir definiciones como `- **Término**: definición` para obtener tarjetas y preguntas automáticas.
+- Nueva pregunta o tarjeta base: `src/data/questions.ts` o `src/data/cards.ts`. Si su código de tema no tiene página propia, agregarlo a `TOPIC_ALIAS`.
+- Nueva colección: añadirla a `COLLECTIONS` (`src/lib/backends.ts:19`) y al tipo `Collection` en `src/lib/types.ts`.
+
+### Pendientes conocidos
+- Datos del temario por confirmar con el facilitador (marcados en los apuntes): listado de pilares de Roquet García, "cap. III / art. 49" de la LGE, tema 4.2.10.
+- Las ediciones simultáneas de la **misma** página por ambas personas se resuelven con "gana la última"; no hay edición colaborativa carácter por carácter.
