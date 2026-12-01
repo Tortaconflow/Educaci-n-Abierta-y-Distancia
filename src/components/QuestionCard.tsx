@@ -39,7 +39,7 @@ export default function QuestionCard({ q, chosen, onChoose, reveal, index, total
           {q.source === "apuntes" && <span className="pill info">De los apuntes</span>}
           {q.source === "manual" && <span className="pill info">Nuestra</span>}
         </span>
-        <span className="faint" style={{ fontSize: "0.75rem" }}>Teclas <span className="kbd">1</span>–<span className="kbd">{q.options.length}</span></span>
+        <span className="faint kbd-hint" style={{ fontSize: "0.75rem" }}>Teclas <span className="kbd">1</span>–<span className="kbd">{q.options.length}</span></span>
       </div>
       <p className="q-prompt">{q.prompt}</p>
       <div className="q-options" role="radiogroup" aria-label="Opciones">

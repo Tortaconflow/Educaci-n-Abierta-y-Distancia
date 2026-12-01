@@ -120,7 +120,7 @@ export default function Quiz({ go }: { go: (r: string) => void }) {
           <button className="btn ghost" onClick={() => setRun(null)}>Salir</button>
           {chosen !== undefined && (
             run.i + 1 < run.qs.length ? (
-              <button className="btn primary" onClick={() => setRun({ ...run, i: run.i + 1 })}>Siguiente <span className="kbd" style={{ color: "inherit", borderColor: "currentColor" }}>Enter</span></button>
+              <button className="btn primary" onClick={() => setRun({ ...run, i: run.i + 1 })}>Siguiente <span className="kbd kbd-hint" style={{ color: "inherit", borderColor: "currentColor" }}>Enter</span></button>
             ) : (
               <button className="btn primary" onClick={finish}>Ver resultado</button>
             )

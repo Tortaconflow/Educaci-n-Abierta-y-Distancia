@@ -16,6 +16,19 @@ export async function saveFile(filename: string, data: Blob | string, mime = "ap
     }
   }
   const blob = typeof data === "string" ? new Blob([data], { type: mime }) : data;
+  // En celulares (Android e iPhone) la hoja de "Compartir" permite guardar en Fotos/Archivos o mandar por WhatsApp.
+  if (window.matchMedia?.("(pointer: coarse)").matches && typeof navigator.canShare === "function") {
+    const file = new File([blob], filename, { type: blob.type || mime });
+    if (navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: filename });
+        return "ok";
+      } catch (e) {
+        if ((e as DOMException)?.name === "AbortError") return "cancelado";
+        // si compartir falla por otra razón, se descarga
+      }
+    }
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

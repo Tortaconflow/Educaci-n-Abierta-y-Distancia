@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "./lib/store";
 import { Avatar, Icon, Modal, useResolvedTheme, useRoute } from "./components/ui";
+import { InstallButton } from "./components/InstallApp";
 import type { PageDoc, PersonId } from "./lib/types";
 import { dueToday } from "./lib/srs";
 import { inClaudeViewer, lsGet, lsSet } from "./lib/backends";
@@ -97,7 +98,7 @@ export default function App() {
             </button>
           </div>
           <label className="sr-only" htmlFor="side-search">Buscar en los apuntes</label>
-          <input id="side-search" className="input" placeholder="Buscar en los apuntes…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ minHeight: 32, marginBottom: 6, fontSize: "0.85rem" }} />
+          <input id="side-search" className="input side-search" type="search" placeholder="Buscar en los apuntes…" value={search} onChange={(e) => setSearch(e.target.value)} />
           <div className="side-scroll">
             {search.trim() ? <SearchResults q={search} pages={pages} route={route} /> : <PageTree pages={pages} route={route} me={me} />}
           </div>
@@ -108,6 +109,7 @@ export default function App() {
             <span className="sync-dot" data-s={store.sync} />
             <span>{syncText(store.sync, store.backend)}</span>
           </div>
+          <InstallButton />
           <a href="#ajustes" className="nav-item" aria-current={route === "ajustes" ? "page" : undefined}>
             <Icon name="settings" /> Ajustes
           </a>

@@ -31,10 +31,32 @@ const MAX_ATTEMPTS = 80;
 type AllDocs = Record<Collection, Docs>;
 const emptyDocs = (): AllDocs => Object.fromEntries(COLLECTIONS.map((c) => [c, {}])) as AllDocs;
 
-function readCache(): AllDocs {
+type PendingWrite = { col: Collection; id: string; data: Record<string, unknown> | null };
+const PENDING_KEY = "ead:pending";
+
+/** Cola de cambios sin confirmar, guardada en el dispositivo: sobrevive a cerrar la app sin señal. */
+function loadPending(): Map<string, PendingWrite> {
+  const list = lsGet<PendingWrite[]>(PENDING_KEY, []);
+  return new Map(list.filter((w) => w && COLLECTIONS.includes(w.col)).map((w) => [`${w.col}/${w.id}`, w]));
+}
+
+function readCache(pending: Map<string, PendingWrite>): AllDocs {
   const d = emptyDocs();
   for (const c of COLLECTIONS) d[c] = lsGet<Docs>(`ead:cache:${c}`, lsGet<Docs>(`ead:v1:${c}`, {}));
+  for (const w of pending.values()) {
+    if (w.data) d[w.col] = { ...d[w.col], [w.id]: w.data };
+    else if (d[w.col][w.id]) {
+      d[w.col] = { ...d[w.col] };
+      delete d[w.col][w.id];
+    }
+  }
   return d;
+}
+
+/** Errores pasajeros (sin red, servidor caído o saturado): se reintenta en lugar de descartar el cambio. */
+function isTransient(e: unknown) {
+  const code = (e as { code?: string })?.code;
+  return code === "unavailable" || code === "resource_exhausted" || e instanceof TypeError || (typeof navigator !== "undefined" && navigator.onLine === false);
 }
 
 export interface QStat {
@@ -100,7 +122,11 @@ export function useStore() {
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [docs, setDocs] = useState<AllDocs>(readCache);
+  // Escrituras que todavía no confirma el backend. Se superponen a lo que llega del servidor
+  // para que un cambio de la otra persona no "deshaga" en pantalla (ni pise al guardar) uno propio.
+  const pending = useRef<Map<string, PendingWrite>>(null as unknown as Map<string, PendingWrite>);
+  pending.current ??= loadPending();
+  const [docs, setDocs] = useState<AllDocs>(() => readCache(pending.current));
   const [backend, setBackend] = useState<Backend | null>(null);
   const [sync, setSync] = useState<SyncState>("conectando");
   const [syncDetail, setSyncDetail] = useState<string>();
@@ -109,9 +135,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const backendRef = useRef<Backend | null>(null);
   const timers = useRef(new Map<string, number>());
 
-  // Escrituras que todavía no confirma el backend. Se superponen a lo que llega del servidor
-  // para que un cambio de la otra persona no "deshaga" en pantalla (ni pise al guardar) uno propio.
-  const pending = useRef(new Map<string, { col: Collection; id: string; data: Record<string, unknown> | null }>());
+  const retries = useRef(new Map<string, { n: number; t: number }>());
+  const savePending = useCallback(() => lsSet(PENDING_KEY, [...pending.current.values()]), []);
 
   const overlay = useCallback((col: Collection, d: Docs): Docs => {
     let merged: Docs | null = null;
@@ -124,31 +149,66 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return merged ?? d;
   }, []);
 
-  const send = useCallback((key: string) => {
-    const w = pending.current.get(key);
-    const b = backendRef.current;
-    if (!w || !b || timers.current.has(key)) return; // sin backend aún: se envía cuando conecte
-    const p = w.data ? b.put(w.col, w.id, w.data) : b.remove(w.col, w.id);
-    p.then(
-      () => {
-        if (pending.current.get(key) === w) pending.current.delete(key);
-      },
-      (e: unknown) => {
-        if (pending.current.get(key) === w) pending.current.delete(key);
-        setSync("error");
-        const code = (e as { code?: string })?.code;
-        setSyncDetail(
-          code === "invalid_argument"
-            ? "No tienes permiso para guardar en los datos compartidos (pide acceso de Colaborador)."
-            : code === "quota_exceeded"
-              ? "Se llenó el espacio de la base compartida. Borra contenido que ya no uses."
-              : e instanceof Error
-                ? e.message
-                : "No se pudo guardar.",
-        );
-      },
-    );
-  }, []);
+  const send = useCallback(
+    (key: string) => {
+      const w = pending.current.get(key);
+      const b = backendRef.current;
+      if (!w || !b || timers.current.has(key)) return; // sin backend aún: se envía cuando conecte
+      const r = retries.current.get(key);
+      if (r) window.clearTimeout(r.t);
+      const p = w.data ? b.put(w.col, w.id, w.data) : b.remove(w.col, w.id);
+      p.then(
+        () => {
+          retries.current.delete(key);
+          if (pending.current.get(key) === w) {
+            pending.current.delete(key);
+            savePending();
+          }
+          if (retries.current.size === 0) setSync((s) => (s === "sin-conexion" ? (b.kind === "local" ? "local" : "sincronizado") : s));
+        },
+        (e: unknown) => {
+          if (isTransient(e)) {
+            // Sin señal o servidor ocupado: se conserva y se reintenta (3 s, 6 s, 12 s… hasta 1 min).
+            const n = (retries.current.get(key)?.n ?? 0) + 1;
+            const t = window.setTimeout(() => send(key), Math.min(60000, 3000 * 2 ** (n - 1)));
+            retries.current.set(key, { n, t });
+            setSync("sin-conexion");
+            setSyncDetail("Sin conexión: tus cambios están a salvo en este dispositivo y se envían al volver la red.");
+            return;
+          }
+          retries.current.delete(key);
+          if (pending.current.get(key) === w) {
+            pending.current.delete(key);
+            savePending();
+          }
+          setSync("error");
+          const code = (e as { code?: string })?.code;
+          setSyncDetail(
+            code === "invalid_argument"
+              ? "No tienes permiso para guardar en los datos compartidos (pide acceso de Colaborador)."
+              : code === "quota_exceeded"
+                ? "Se llenó el espacio de la base compartida. Borra contenido que ya no uses."
+                : e instanceof Error
+                  ? e.message
+                  : "No se pudo guardar.",
+          );
+        },
+      );
+    },
+    [savePending],
+  );
+
+  // Al volver la red, enviar de inmediato lo que esperaba
+  useEffect(() => {
+    const onOnline = () => {
+      for (const key of [...pending.current.keys()]) {
+        retries.current.delete(key);
+        send(key);
+      }
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [send]);
 
   // Elegir backend: Artifact (db) → Supabase → local
   useEffect(() => {
@@ -196,6 +256,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
       const key = `${col}/${id}`;
       pending.current.set(key, { col, id, data });
+      savePending();
       window.clearTimeout(timers.current.get(key));
       timers.current.delete(key);
       if (delay)
@@ -208,7 +269,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         );
       else send(key);
     },
-    [send],
+    [send, savePending],
   );
 
   // Al cerrar o esconder la pestaña, enviar lo que esté esperando su pausa

@@ -76,8 +76,30 @@ export default function NoteEditor({ page, me, theme, onSave }: Props) {
   // Al salir de la página se guarda lo pendiente
   useEffect(() => () => { if (pending.current) save.flush(); }, [save]);
 
+  // En pantallas táctiles no hay cursor que pase por encima del bloque ni tecla "/" a la mano:
+  // este botón abre el mismo menú de bloques al final de la nota (o donde esté el cursor).
+  const openBlockMenu = () => {
+    try {
+      if (!editor.isFocused()) {
+        const last = editor.document[editor.document.length - 1];
+        if (last) editor.setTextCursorPosition(last, "end");
+      }
+      editor.focus();
+      const menu = editor.extensions.get("suggestionMenu") as unknown as { openSuggestionMenu?: (c: string) => void } | undefined;
+      menu?.openSuggestionMenu?.("/");
+    } catch {
+      editor.focus();
+    }
+  };
+
   return (
     <div className="editor-shell">
+      <div className="touch-only editor-touchbar">
+        <button type="button" className="btn sm" onMouseDown={(e) => e.preventDefault()} onClick={openBlockMenu}>
+          + Insertar bloque
+        </button>
+        <span className="faint" style={{ fontSize: "0.8rem" }}>Mantén presionado el texto para darle formato.</span>
+      </div>
       <BlockNoteView
         editor={editor}
         theme={theme}

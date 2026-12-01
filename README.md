@@ -31,9 +31,30 @@ Hay tres modos de guardado, y la app elige sola el que corresponde:
 2. **GitHub Pages + Supabase** (gratis): en *Ajustes → Compartir* se pegan la URL y la clave pública de un proyecto de Supabase y un código de espacio. El script de la tabla está en [`docs/supabase.sql`](docs/supabase.sql) y también dentro de la app.
 3. **Solo este navegador**: sin configurar nada; útil para una sola computadora. Con *Ajustes → Respaldo* se puede descargar e importar todo en JSON.
 
+## Android, iPhone/iPad y laptop
+
+Es una sola app web que funciona igual en los tres tipos de dispositivo:
+
+| Dispositivo | Cómo usarla |
+| --- | --- |
+| **Android** | Chrome → menú ⋮ → «Instalar app». Queda con su ícono y funciona sin conexión. |
+| **iPhone / iPad** | Safari → botón Compartir → «Agregar a pantalla de inicio». |
+| **Laptop** (Windows, Mac, Linux, Chromebook) | Chrome o Edge → ícono de instalar en la barra de direcciones. En Mac también Safari → Archivo → «Agregar al Dock». |
+
+La app también tiene un botón **Instalar app** (barra lateral) y los pasos según el dispositivo en *Ajustes → Usar en tus dispositivos*.
+
+Qué se adaptó para cada plataforma:
+- **Instalable (PWA)**: `public/manifest.webmanifest`, íconos en `public/icons/` y un *service worker* generado al compilar (`pwa/sw.template.js`) que guarda la app para abrirla **sin conexión**.
+- **Sin señal**: los cambios se guardan en una cola en el dispositivo y se envían solos al volver la red (también si se cierra la app antes).
+- **Pantallas táctiles**: botones de al menos 44 px, campos de 16 px (el iPhone no hace zoom al escribir), botón «+ Insertar bloque» en los apuntes y «Compartir» para guardar infografías en Fotos o mandarlas por WhatsApp.
+- **Navegadores mínimos**: iOS/iPadOS 15, Chrome 100 (Android y laptop), Edge 100, Firefox 100 y Safari 15 en Mac.
+- **Versión Artifact de Claude**: se abre en la app de Claude de Android e iPhone o en claude.ai desde la laptop (ahí no se instala como app ni funciona sin conexión).
+
+> En iPhone/iPad, si no instalas la app y usas el modo local, Safari puede borrar los datos de un sitio que no abres en 7 días. Instálala o usa un modo compartido.
+
 ## Usarla en tu computadora
 
-Requisitos: Node.js 20 o superior.
+Requisitos: Node.js reciente (probado con Node.js 22).
 
 ```bash
 npm install

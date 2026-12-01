@@ -162,16 +162,32 @@ export function supabaseBackend(cfg: SupabaseConfig): Backend {
   };
   const ws = encodeURIComponent(cfg.workspace);
   let lastSeen = "";
+  // Una lectura que empezó antes de que terminara una escritura puede traer datos viejos:
+  // se descarta y se vuelve a leer (si no, al reabrir la app un cambio recién guardado "desaparecía").
+  let lastWrite = 0;
+  // Errores con código, igual que la capacidad db: "unavailable" se reintenta, "invalid_argument" no.
+  const check = (res: Response, what: string) => {
+    if (res.ok) return;
+    const code = res.status === 401 || res.status === 403 ? "invalid_argument" : res.status === 429 || res.status >= 500 ? "unavailable" : "invalid_argument";
+    throw Object.assign(new Error(`No se pudo ${what} (${res.status})`), { code });
+  };
   return {
     kind: "supabase",
     label: "Compartido vía Supabase",
     start(onDocs, onStatus) {
       let stopped = false;
+      let again: number | undefined;
       const pull = async () => {
+        const started = Date.now();
         try {
           const res = await fetch(`${base}?workspace=eq.${ws}&select=col,id,data,updated_at&order=updated_at.desc`, { headers });
           if (!res.ok) throw new Error(`Supabase respondió ${res.status}`);
           const rows = (await res.json()) as { col: Collection; id: string; data: Record<string, unknown>; updated_at: string }[];
+          if (started <= lastWrite) {
+            window.clearTimeout(again);
+            again = window.setTimeout(pull, 400);
+            return;
+          }
           const stamp = rows.length ? `${rows.length}:${rows[0].updated_at}` : "0";
           if (stamp !== lastSeen) {
             lastSeen = stamp;
@@ -193,6 +209,7 @@ export function supabaseBackend(cfg: SupabaseConfig): Backend {
       return () => {
         stopped = true;
         window.clearInterval(iv);
+        window.clearTimeout(again);
         window.removeEventListener("focus", onFocus);
       };
     },
@@ -202,11 +219,13 @@ export function supabaseBackend(cfg: SupabaseConfig): Backend {
         headers: { ...headers, Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify({ workspace: cfg.workspace, col, id, data, updated_at: new Date().toISOString() }),
       });
-      if (!res.ok) throw new Error(`No se pudo guardar (${res.status})`);
+      check(res, "guardar");
+      lastWrite = Date.now();
     },
     async remove(col, id) {
       const res = await fetch(`${base}?workspace=eq.${ws}&col=eq.${col}&id=eq.${encodeURIComponent(id)}`, { method: "DELETE", headers });
-      if (!res.ok) throw new Error(`No se pudo borrar (${res.status})`);
+      check(res, "borrar");
+      lastWrite = Date.now();
     },
   };
 }

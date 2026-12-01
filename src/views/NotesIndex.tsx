@@ -40,7 +40,7 @@ export default function NotesIndex({ go }: { go: (r: string) => void }) {
               </a>
               <div className="stack" style={{ gap: 0 }}>
                 {topics.map((t) => (
-                  <a key={t.id} href={`#n-${t.id}`} className="tree-row" style={{ minHeight: 32 }}>
+                  <a key={t.id} href={`#n-${t.id}`} className="tree-row">
                     <span className="code">{t.code || "·"}</span>
                     <span className="title">{t.title}</span>
                     <span className="row" style={{ gap: 3, flexWrap: "nowrap" }}>{dot("a", t.id)}{dot("b", t.id)}</span>

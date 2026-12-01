@@ -85,7 +85,7 @@ export default function Flashcards({ go }: { go: (r: string) => void }) {
             <div className="flash-face" aria-hidden={session.flipped}>
               <span className="eyebrow" style={{ textAlign: "center" }}>Pregunta</span>
               <p className="front-text">{current.front}</p>
-              <span className="faint" style={{ textAlign: "center", fontSize: "0.8rem" }}>Toca o presiona <span className="kbd">Espacio</span> para voltear</span>
+              <span className="faint" style={{ textAlign: "center", fontSize: "0.8rem" }}>Toca la tarjeta<span className="kbd-hint">&nbsp;o presiona <span className="kbd">Espacio</span></span> para voltearla</span>
             </div>
             <div className="flash-face back" aria-hidden={!session.flipped}>
               <span className="eyebrow">Respuesta</span>

@@ -4,6 +4,7 @@ import { Avatar, ConfirmButton, Icon, useToast } from "../components/ui";
 import { inClaudeViewer, SUPABASE_SQL } from "../lib/backends";
 import { getApiKey, IS_ARTIFACT_BUILD, setApiKey } from "../lib/ai";
 import { saveFile } from "../lib/exporter";
+import { DevicesPanel } from "../components/InstallApp";
 import type { PersonId } from "../lib/types";
 
 export default function Settings({ go: _go }: { go: (r: string) => void }) {
@@ -50,6 +51,8 @@ export default function Settings({ go: _go }: { go: (r: string) => void }) {
           <button className="btn primary" disabled={a === names.a && b === names.b} onClick={() => { setMeta({ people: { a: a.trim() || "Estudiante A", b: b.trim() || "Estudiante B" } }); toast("Nombres guardados"); }}>Guardar nombres</button>
         </div>
       </section>
+
+      <DevicesPanel />
 
       <section className="panel stack">
         <h2>Fecha del examen</h2>

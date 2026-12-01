@@ -48,7 +48,7 @@ export default function About({ go: _go }: { go: (r: string) => void }) {
       </section>
 
       <section className="panel stack">
-        <h2>Atajos</h2>
+        <h2>Atajos de teclado (laptop)</h2>
         <table className="simple">
           <tbody>
             <tr><td><span className="kbd">/</span> en un apunte</td><td>Menú de bloques (títulos, listas, tablas, citas, casillas)</td></tr>
