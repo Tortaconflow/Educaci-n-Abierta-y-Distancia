@@ -1,6 +1,6 @@
 # Cuaderno EAD — documento de diseño (elephant.md)
 
-> Citas verificadas contra el código del commit `9667906` (rama `claude/intelligent-galileo-5rqoxm`, árbol limpio) el 1 de diciembre de 2026. Los commits posteriores que solo agregan este documento y su enlace en el README no cambian ninguna línea citada; si un commit toca `src/`, hay que volver a verificar. Las citas usan `ruta:línea`.
+> Citas verificadas contra el código del commit `1e3c7e2` (rama `claude/intelligent-galileo-5rqoxm`, árbol limpio) el 1 de diciembre de 2026. Los commits posteriores que solo cambian este documento no mueven ninguna línea citada; si un commit toca `src/`, `pwa/` o `vite.config.ts`, hay que volver a verificar. Las citas usan `ruta:línea`.
 
 ## The Problem — el problema
 
@@ -13,70 +13,86 @@ Necesitan **un solo lugar** que haga lo que hoy está repartido entre varias her
 3. Memoria a largo plazo: tarjetas con repetición espaciada, con calendario **por persona**.
 4. Material visual: infografías exportables a PNG (también sirven para las evidencias del curso).
 5. Generación de preguntas, tarjetas e infografías a partir de los apuntes, con o sin IA.
-6. Ver el avance de ambas personas y las fechas reales del curso.
+6. Ver el avance de ambas personas, un plan diario y las fechas reales del curso.
 
-Restricciones: sin servidor propio ni presupuesto; debe funcionar en celular; el contenido es compartido y el avance es individual; la IA es opcional.
+Restricciones: sin servidor propio ni presupuesto; **una sola app para Android, iPhone/iPad y laptop**, instalable y usable con mala señal; el contenido es compartido y el avance es individual; la IA es opcional.
 
 ## The Technical Plan — componentes y cómo se relacionan
 
-Aplicación web de una sola página (SPA) en **React 19 + TypeScript + Vite**, sin backend propio. Todo el estado vive en documentos JSON agrupados en colecciones y se guarda mediante un "backend" intercambiable.
+Aplicación web de una sola página (SPA) en **React 19 + TypeScript + Vite**, sin backend propio, distribuida de dos formas: como **PWA instalable** (sitio estático) y como **Artifact de Claude** (un solo HTML). Todo el estado vive en documentos JSON agrupados en colecciones y se guarda mediante un "backend" intercambiable.
 
 ```
-src/main.tsx ── StoreProvider (src/lib/store.tsx) ── App (src/App.tsx) ── vistas (src/views/*)
-                     │                                     │
-                     ├─ backends (src/lib/backends.ts)      └─ componentes (src/components/*)
-                     ├─ contenido base (src/data/*)
-                     └─ lógica pura (src/lib/generators.ts, srs.ts, stats.ts, ai.ts, exporter.ts)
+src/main.tsx ── registerPwa (src/lib/pwa.ts)
+     └─ StoreProvider (src/lib/store.tsx) ── App (src/App.tsx) ── vistas (src/views/*)
+              │                                    └─ componentes (src/components/*)
+              ├─ backends (src/lib/backends.ts): Artifact db | Supabase REST | localStorage
+              ├─ contenido base (src/data/*)
+              └─ lógica pura (src/lib/generators.ts, srs.ts, stats.ts, ai.ts, exporter.ts)
+pwa/sw.template.js ──(vite.config.ts lo rellena al compilar)──> dist/sw.js
 ```
 
 ### 1. Entrada y navegación — `src/main.tsx`, `src/App.tsx`
-- `src/main.tsx` monta `StoreProvider` → `ToastProvider` → `App`.
-- `src/App.tsx:21` (`NAV`) define el menú; `src/App.tsx:50` elige la vista según la ruta. Las rutas son **solo `#nombre`** (letras, números y guiones), porque es lo único que admite el Artifact de Claude: `#inicio`, `#apuntes`, `#n-<idPágina>`, `#cuestionario`, `#examen`, `#duelo-<idDuelo>`, `#tarjetas`, `#infografias`, `#i-<idInfografía>`, `#generar`, `#progreso`, `#ajustes`, `#acerca`. El enrutador es `useRoute` en `src/components/ui.tsx:121`.
-- `src/App.tsx:202` (`PageTree`) dibuja el árbol de páginas de la barra lateral; `src/App.tsx:267` (`WhoAreYou`) es el diálogo inicial que pregunta qué persona usa el dispositivo.
+- `src/main.tsx` llama a `registerPwa()` y monta `StoreProvider` → `ToastProvider` → `App`.
+- `src/App.tsx:22` (`NAV`) define el menú; `src/App.tsx:51` elige la vista según la ruta. Las rutas son **solo `#nombre`** (letras, números y guiones), porque es lo único que admite el Artifact de Claude: `#inicio`, `#apuntes`, `#n-<idPágina>`, `#cuestionario`, `#examen`, `#duelo-<idDuelo>`, `#tarjetas`, `#infografias`, `#i-<idInfografía>`, `#generar`, `#progreso`, `#ajustes`, `#acerca`. El enrutador es `useRoute` en `src/components/ui.tsx:121`.
+- `src/App.tsx:204` (`PageTree`) dibuja el árbol de páginas de la barra lateral; `src/App.tsx:269` (`WhoAreYou`) es el diálogo inicial que pregunta qué persona usa el dispositivo; `src/App.tsx:112` coloca el botón «Instalar app».
 - Para pasar parámetros entre vistas sin ensuciar la URL se usa `src/lib/intent.ts` (`setIntent`/`takeIntent`, válido 4 s: `src/lib/intent.ts:10`).
 
 ### 2. Estado compartido — `src/lib/store.tsx`
-`StoreProvider` (`src/lib/store.tsx:102`) es el único dueño del estado. Expone el hook `useStore()` con datos derivados y acciones.
+`StoreProvider` (`src/lib/store.tsx:124`) es el único dueño del estado. Expone el hook `useStore()` con datos derivados y acciones.
 
 - **Colecciones** (`src/lib/backends.ts:19`, tipos en `src/lib/types.ts`): `pages`, `questions`, `cards`, `infographics`, `progress`, `meta`, `duels`.
   - Compartidas: `pages` (ediciones), `questions`/`cards`/`infographics` (lo que crean las personas), `duels`, `meta/main` (nombres de las dos personas y fecha del examen).
   - Por persona: `progress/a` y `progress/b` (intentos, estado FSRS de cada tarjeta, páginas leídas, días con actividad). La persona activa (`a` o `b`) se guarda solo en el navegador (`ead:me`, `src/lib/store.tsx:27`).
 - **Contenido base + capas**: el contenido del temario vive en el código (`src/data/*`) y nunca se copia a la base; la base solo guarda lo que cambian las personas.
-  - Páginas: `src/lib/store.tsx:244` mezcla `BASE_PAGES` con las ediciones guardadas (mismo id = edición; id nuevo = página propia). "Restaurar original" borra la edición.
-  - Preguntas: base + guardadas; además `noteQuestions` (`src/lib/store.tsx:286`) se **generan al vuelo** de los apuntes.
-  - Tarjetas: base + guardadas + generadas de los apuntes (`src/lib/store.tsx:290`).
-  - Infografías: base con posibles ediciones + propias (`src/lib/store.tsx:303`).
-  - Qué páginas generan tarjetas/preguntas automáticas: `isStudyPage` (`src/lib/store.tsx:507`).
-- **Escritura** (`src/lib/store.tsx:189`): actualiza la pantalla de inmediato (optimista), registra el cambio en `pending` (`src/lib/store.tsx:114`) y lo envía con `send` (`src/lib/store.tsx:127`), opcionalmente tras una pausa (páginas 900 ms, infografías 600 ms, repaso de tarjetas 1500 ms). Mientras un cambio no se confirma, `overlay` (`src/lib/store.tsx:116`) lo superpone a lo que llega del servidor, para que un cambio de la otra persona no deshaga ni pise uno propio. Lo escrito antes de conectar se envía al conectar (`src/lib/store.tsx:153`).
-- **Duelos**: el documento `duels/<id>` guarda las preguntas y el tiempo; los resultados se **derivan** de los intentos de cada persona que tienen ese `duelId` (`src/lib/store.tsx:388`), porque cada persona solo escribe su propio `progress`.
-- **Estadísticas**: `qstats` (`src/lib/store.tsx:326`) cuenta aciertos/errores por pregunta y persona; `src/lib/stats.ts` calcula dominio por unidad/tema. Los intentos se limitan a 80 por persona (`src/lib/store.tsx:29`).
-- **Respaldo**: exportar/importar todo en JSON (`src/lib/store.tsx:423`).
+  - Páginas: `src/lib/store.tsx:305` mezcla `BASE_PAGES` con las ediciones guardadas (mismo id = edición; id nuevo = página propia). "Restaurar original" borra la edición.
+  - Preguntas: base + guardadas; además `noteQuestions` (`src/lib/store.tsx:347`) se **generan al vuelo** de los apuntes.
+  - Tarjetas: base + guardadas + generadas de los apuntes (`src/lib/store.tsx:351`).
+  - Infografías: base con posibles ediciones + propias (`src/lib/store.tsx:364`).
+  - Qué páginas generan tarjetas/preguntas automáticas: `isStudyPage` (`src/lib/store.tsx:568`).
+- **Escritura y cola sin conexión**:
+  - `write` (`src/lib/store.tsx:249`) actualiza la pantalla de inmediato, registra el cambio en la **cola de pendientes** y la guarda en el dispositivo (`localStorage` clave `ead:pending`, `src/lib/store.tsx:35`; se carga al abrir con `loadPending`, `src/lib/store.tsx:38` y `:128`). Luego lo envía con `send` (`src/lib/store.tsx:152`), opcionalmente tras una pausa (páginas 900 ms, infografías 600 ms, repaso de tarjetas 1500 ms).
+  - Mientras un cambio no se confirma, `overlay` (`src/lib/store.tsx:141`) lo superpone a lo que llega del servidor, para que un cambio de la otra persona no deshaga ni pise uno propio.
+  - Errores pasajeros (sin red, servidor caído o saturado; `isTransient`, `src/lib/store.tsx:57`) no descartan el cambio: se reintenta con espera creciente (3 s → 1 min) y de inmediato al volver la red (evento `online`, `src/lib/store.tsx:201`). Errores de permiso o de cupo sí descartan y muestran el motivo.
+  - Lo escrito antes de conectar se envía al conectar (`src/lib/store.tsx:239`); lo que espera su pausa se envía al cerrar o esconder la pestaña (`src/lib/store.tsx:275`).
+- **Duelos**: el documento `duels/<id>` guarda las preguntas y el tiempo; los resultados se **derivan** de los intentos de cada persona que tienen ese `duelId` (`src/lib/store.tsx:449`), porque cada persona solo escribe su propio `progress`.
+- **Estadísticas**: `qstats` (`src/lib/store.tsx:387`) cuenta aciertos/errores por pregunta y persona; `src/lib/stats.ts` calcula dominio por unidad/tema. Los intentos se limitan a 80 por persona (`src/lib/store.tsx:29`).
+- **Respaldo**: exportar/importar todo en JSON (`src/lib/store.tsx:484`).
 
 ### 3. Backends de guardado — `src/lib/backends.ts`
-Interfaz `Backend` con `start(onDocs, onStatus)`, `put`, `remove`. El store elige uno al iniciar (`src/lib/store.tsx:153`):
+Interfaz `Backend` con `start(onDocs, onStatus)`, `put`, `remove`. El store elige uno al iniciar (`src/lib/store.tsx:213`):
 1. **Artifact de Claude** (`src/lib/backends.ts:97`): si la página corre dentro del visor de Claude (`inClaudeViewer`, `src/lib/backends.ts:84`) y `claude.use("db")` responde. Base compartida en vivo (`onSnapshot`), una escritura a la vez por documento. Para guardar, la otra persona necesita permiso de **Colaborador** o superior.
-2. **Supabase** (`src/lib/backends.ts:156`): si en *Ajustes* se configuraron URL, clave pública y "código de espacio". Usa la API REST de PostgREST con `fetch` (sin SDK) y consulta cambios cada 12 s y al volver a la pestaña. SQL de la tabla: `src/lib/backends.ts:214` y `docs/supabase.sql`.
+2. **Supabase** (`src/lib/backends.ts:156`): si en *Ajustes* se configuraron URL, clave pública y "código de espacio". Usa la API REST de PostgREST con `fetch` (sin SDK) y consulta cambios cada 12 s y al volver a la pestaña. Traduce errores HTTP a códigos reintentables o no (`check`, `src/lib/backends.ts:169`) y **descarta lecturas que empezaron antes de la última escritura** (`lastWrite`, `src/lib/backends.ts:167`), porque podían traer datos viejos y borrar en pantalla un cambio recién guardado. SQL de la tabla: `src/lib/backends.ts:233` y `docs/supabase.sql`.
 3. **Local** (`src/lib/backends.ts:42`): `localStorage` del navegador (claves `ead:v1:<colección>`); sincroniza pestañas con el evento `storage`.
 
-### 4. Contenido del curso — `src/data/`
-- `src/data/notes/u1.md` … `u4.md`: apuntes en Markdown. Cada página empieza con `<!-- page id="u1-01" code="1.1" title="…" -->`; el analizador está en `src/data/pages.ts:8` y la lista final en `src/data/pages.ts:94` (incluye la "Guía del curso" y una página resumen por unidad generadas desde `syllabus.ts`).
+### 4. Multiplataforma (Android, iPhone/iPad, laptop)
+- **App instalable (PWA)** — solo en la versión web:
+  - `public/manifest.webmanifest` (nombre, `display: standalone`, colores, atajos) e íconos en `public/icons/` (192, 512, *maskable* 512 y `apple-touch-icon` de 180) más `public/favicon.svg`; las etiquetas para iOS/Android están en `index.html`.
+  - Service worker: plantilla `pwa/sw.template.js`. El plugin `serviceWorker` de `vite.config.ts:11` la rellena al compilar con la versión y la lista de archivos del build y la emite como `dist/sw.js`. Navegación: primero la red y, sin conexión, la copia de `index.html` (`pwa/sw.template.js:47`); archivos del build: primero la copia guardada, con `ignoreVary` porque el servidor responde `Vary: Origin` (`pwa/sw.template.js:62`).
+  - `src/lib/pwa.ts`: `detectPlatform` (`:8`, iPadOS se detecta como Mac táctil), `registerPwa` (`:30`, registra el service worker y pide almacenamiento persistente, `:36`), `useInstall` (`:68`, usa `beforeinstallprompt` en Chrome/Edge) e `installSteps` (`:95`, pasos para iOS Safari, Android, Mac y el resto).
+  - UI: `src/components/InstallApp.tsx` — `InstallButton` (`:18`, barra lateral) y `DevicesPanel` (`:59`, sección de *Ajustes* con pasos por dispositivo y aviso de que Safari en iPhone puede borrar datos locales tras 7 días sin uso).
+- **Táctil**: bloque "Multiplataforma" en `src/styles.css:454`; dentro de `@media (pointer: coarse)` (`src/styles.css:461`) los objetivos miden 44 px y los campos 16 px (el iPhone no hace zoom al enfocar). El editor tiene «+ Insertar bloque», que abre el menú de bloques sin teclado (`openBlockMenu`, `src/components/NoteEditor.tsx:81`). Las descargas usan la hoja de Compartir del celular (`src/lib/exporter.ts:20`).
+- **Navegadores mínimos**: `TARGET` en `vite.config.ts:8` (iOS/Safari 15, Chrome/Edge/Firefox 100); los usos de `color-mix()` tienen un color de respaldo antes.
+- **Artifact**: el mismo código; en la app de Claude (Android/iOS) o en claude.ai (laptop). Ahí no hay service worker ni manifiesto (`publicDir: false` en modo artifact, `vite.config.ts`).
+
+### 5. Contenido del curso — `src/data/`
+- `src/data/notes/u1.md` … `u4.md`: apuntes en Markdown. Cada página empieza con `<!-- page id="u1-01" code="1.1" title="…" -->`; el analizador está en `src/data/pages.ts:8` y la lista final en `src/data/pages.ts:94` (incluye la "Guía del curso" y una página resumen por unidad generadas desde `syllabus.ts`, y una guía para la exposición de la Unidad IV).
 - `src/data/questions.ts`: banco base (135 preguntas; `mc(...)` opción múltiple, `vf(...)` verdadero/falso).
 - `src/data/cards.ts` (61 tarjetas) y `src/data/infographics.ts` (10 infografías).
-- Algunas preguntas usan códigos de tema que comparten página; el mapeo está en `TOPIC_ALIAS` (`src/lib/store.tsx:490`) y `pageForTopic` (`src/lib/store.tsx:511`).
+- Algunas preguntas usan códigos de tema que comparten página; el mapeo está en `TOPIC_ALIAS` (`src/lib/store.tsx:551`) y `pageForTopic` (`src/lib/store.tsx:572`).
 
-### 5. Lógica pura — `src/lib/`
+### 6. Lógica pura — `src/lib/`
 - `src/lib/generators.ts`: generadores **sin IA**. Toda línea de apunte con forma `**Término**: definición` (`DEF_LINE`, `src/lib/generators.ts:11`) produce una tarjeta (`cardsFromPage`, `:27`) y una pregunta "¿a qué concepto corresponde?" con distractores de la misma unidad (`questionsFromPages`, `:39`). `infographicFromPage` (`:79`) elige plantilla según la forma del apunte (tabla → comparación, años → línea del tiempo, lista numerada → pasos, definiciones → conceptos, secciones → pilares). `assembleExam` (`:150`) arma exámenes con semilla; `weightedPick` (`:166`) prioriza errores y preguntas no vistas.
 - `src/lib/srs.ts`: repetición espaciada **FSRS** con la librería `ts-fsrs` (`:5`); `review` (`:43`); `dueToday` (`:73`) = repasos vencidos + hasta 20 nuevas por día (`NEW_PER_DAY`, `:72`); "dominada" = estabilidad ≥ 21 días (`:85`).
 - `src/lib/ai.ts`: IA opcional. `detectProvider` (`:25`): dentro del Artifact usa la capacidad `sample` (`callArtifact`, `:133`, cuenta de Claude de quien la usa); en la versión web usa la API de Claude con una clave guardada solo en ese navegador (`callApi`, `:149`, modelo en `:10`, salida con esquema JSON `SCHEMAS`, `:57`). `normalize` (`:189`) valida lo que regresa antes de guardarlo. En el build de Artifact el SDK se elimina por `IS_ARTIFACT_BUILD` (`:8`).
-- `src/lib/exporter.ts`: descargas. `saveFile` (`:7`) usa la capacidad `downloads` dentro del Artifact o un enlace de descarga en la web; `exportNodePng` (`:30`) convierte la infografía a PNG con `html-to-image`.
+- `src/lib/exporter.ts`: descargas. `saveFile` (`:7`) usa la capacidad `downloads` dentro del Artifact, la hoja de Compartir en celulares (`:20`) o un enlace de descarga en laptop; `exportNodePng` (`:43`) convierte la infografía a PNG con `html-to-image`.
 
-### 6. Vistas y componentes
+### 7. Vistas y componentes
 - Vistas (`src/views/`): `Home.tsx` (Inicio: plan del día, fechas, dominio por unidad), `NotesIndex.tsx` y `NoteView.tsx` (apuntes), `Quiz.tsx` (cuestionarios), `Exam.tsx` (simulacro y duelos; `startDuel` en `src/views/Exam.tsx:39`, marcador en `:263`), `Flashcards.tsx`, `Infographics.tsx` (galería y editor), `Generate.tsx` (IA y sin IA), `ProgressView.tsx`, `Settings.tsx`, `About.tsx`.
 - `src/components/NoteEditor.tsx:18`: editor por bloques **BlockNote** (menú `/`). Guarda bloques y una copia en Markdown (para búsqueda y generadores); aplica cambios de la otra persona solo si no se está escribiendo (`src/components/NoteEditor.tsx:52`).
 - `src/components/InfographicView.tsx:6`: lienzo de 760 px con colores propios (no depende del tema) para exportar igual siempre; `FitStage` (`:93`) lo escala en pantalla.
 - `src/components/TodayPlan.tsx`: plan del día calculado (no se guarda).
 - `src/components/QuestionCard.tsx`, `src/components/ui.tsx` (iconos, modal, `ConfirmButton` en `:85` porque el Artifact no admite `confirm()`, avisos, ruta, tema).
-- Estilos: `src/styles.css` (tokens de color claro/oscuro en `:2`; lienzo de infografía en `:386`).
+- Estilos: `src/styles.css` (tokens de color claro/oscuro en `:2`; lienzo de infografía en `:390`).
 
 ## Alternatives — opciones consideradas
 
@@ -87,25 +103,31 @@ Interfaz `Backend` con `start(onDocs, onStatus)`, `put`, `remove`. El store elig
 - **IA obligatoria** — descartado: sin IA la app sigue generando tarjetas, preguntas e infografías desde los apuntes.
 - **Resultados del duelo dentro de `duels/<id>`** — *reemplazado* (versión inicial, commit `342cbc7`): si las dos personas entregaban a la vez, una escritura pisaba la otra. Ahora se derivan de `progress/<persona>` (ver Duelos arriba); el campo `results` del documento queda solo como respaldo.
 - **Rutas con `#/ruta` o parámetros** — descartado: el Artifact solo transmite `#nombre`; los parámetros viajan por `src/lib/intent.ts`.
+- **Apps nativas (Capacitor/React Native) para Android e iOS** — descartado por ahora: exigen Android SDK, Xcode en Mac y publicar en las tiendas (cuenta de Apple de pago). La PWA cubre los tres tipos de dispositivo con el mismo código. Si algún día se necesitan las tiendas, Capacitor puede envolver este mismo build.
+- **`vite-plugin-pwa`/Workbox** — descartado: un service worker de ~80 líneas más un plugin de 20 líneas en `vite.config.ts` cubren lo necesario sin otra dependencia.
+- **Borrar un cambio pendiente al primer error** — *reemplazado* (commit `9667906`): con mala señal en el celular se perdían cambios. Ahora la cola se guarda en el dispositivo y se reintenta (sección 2).
 
 ## Detailed Implementation — mapa de archivos y comandos
 
 ### Mapa de archivos
 | Ruta | Responsabilidad |
 | --- | --- |
-| `README.md` | Guía de uso para las personas (funciones, modos de guardado, publicación) |
-| `index.html` | Documento de la web: título y fuentes de Google Fonts |
-| `src/main.tsx` | Arranque de React y proveedores |
-| `src/App.tsx` | Barra lateral, árbol de páginas, búsqueda, rutas, diálogo de persona |
-| `src/styles.css` | Sistema visual (tokens, claro/oscuro, componentes, lienzo de infografía, impresión) |
+| `README.md` | Guía de uso para las personas (funciones, dispositivos, modos de guardado, publicación) |
+| `index.html` | Documento de la web: título, fuentes de Google Fonts, manifiesto e íconos para iOS/Android |
+| `public/manifest.webmanifest` · `public/icons/` · `public/favicon.svg` | Datos de instalación de la PWA |
+| `pwa/sw.template.js` | Plantilla del service worker (funcionamiento sin conexión) |
+| `src/main.tsx` | Arranque de React, proveedores y registro de la PWA |
+| `src/App.tsx` | Barra lateral, árbol de páginas, búsqueda, rutas, diálogo de persona, botón Instalar |
+| `src/styles.css` | Sistema visual (tokens, claro/oscuro, táctil, compatibilidad, lienzo de infografía, impresión) |
 | `src/lib/types.ts` | Tipos de todos los documentos |
-| `src/lib/store.tsx` | Estado, mezcla de capas, escrituras, progreso, duelos, respaldo |
+| `src/lib/store.tsx` | Estado, mezcla de capas, escrituras con cola sin conexión, progreso, duelos, respaldo |
 | `src/lib/backends.ts` | Artifact `db`, Supabase REST, localStorage |
+| `src/lib/pwa.ts` | Plataforma, registro del service worker, instalación |
 | `src/lib/generators.ts` · `srs.ts` · `stats.ts` · `ai.ts` · `exporter.ts` · `intent.ts` · `util.ts` | Lógica pura descrita arriba |
 | `src/data/syllabus.ts` · `pages.ts` · `notes/*.md` · `questions.ts` · `cards.ts` · `infographics.ts` | Contenido del curso |
-| `src/views/*.tsx` · `src/components/*.tsx` | Interfaz |
+| `src/views/*.tsx` · `src/components/*.tsx` | Interfaz (incluye `InstallApp.tsx` y `TodayPlan.tsx`) |
 | `scripts/build-artifact.mjs` | Convierte el build de un solo archivo al formato que publica el Artifact (sin `<html>/<head>/<body>`) |
-| `vite.config.ts` | Dos salidas: `dist/` (web) y `dist-artifact/` (un solo HTML con `vite-plugin-singlefile`) |
+| `vite.config.ts` | Navegadores mínimos, plugin del service worker y dos salidas: `dist/` (web) y `dist-artifact/` (un solo HTML con `vite-plugin-singlefile`) |
 | `.github/workflows/deploy.yml` | Publica `dist/` en GitHub Pages al hacer push a `main` o a `claude/intelligent-galileo-5rqoxm` |
 | `docs/investigacion-herramientas.md` · `docs/supabase.sql` | Investigación de herramientas y SQL de Supabase |
 
@@ -113,23 +135,25 @@ Interfaz `Backend` con `start(onDocs, onStatus)`, `put`, `remove`. El store elig
 Requisito: Node.js reciente (probado con Node.js 22 y npm 10; Vite 8 no corre en versiones viejas de Node).
 ```bash
 npm install
-npm run dev              # servidor de desarrollo (Vite) en http://localhost:5173
+npm run dev              # servidor de desarrollo (Vite) en http://localhost:5173 (sin service worker)
 npm run typecheck        # tsc --noEmit
-npm run build            # typecheck + build web en dist/
-npm run preview          # sirve dist/ localmente
+npm run build            # typecheck + build web en dist/ (incluye sw.js y manifiesto)
+npm run preview          # sirve dist/ localmente; aquí sí se puede probar instalar y usar sin conexión
 npm run build:artifact   # build de un solo archivo → dist-artifact/cuaderno-ead.html
 ```
-No hay pruebas automatizadas en el repositorio; la verificación es `npm run typecheck` más pruebas manuales en navegador.
+No hay pruebas automatizadas en el repositorio; la verificación es `npm run typecheck` más pruebas manuales en navegador (celular, tableta y laptop).
 
 ### Publicación
-- **Web**: GitHub Pages con el flujo `.github/workflows/deploy.yml` (requiere activar *Settings → Pages → Source: GitHub Actions*).
+- **Web / app instalable**: GitHub Pages con el flujo `.github/workflows/deploy.yml` (requiere activar *Settings → Pages → Source: GitHub Actions*). La PWA necesita HTTPS, que GitHub Pages ya da.
 - **Artifact de Claude**: publicar `dist-artifact/cuaderno-ead.html` con las capacidades `db`, `sample` y `downloads`. Ambas personas comparten la misma base; la otra persona necesita permiso de Colaborador.
 
 ### Cómo extender
 - Nuevo tema: agregar una página en `src/data/notes/uN.md` con su encabezado `<!-- page … -->`; escribir definiciones como `- **Término**: definición` para obtener tarjetas y preguntas automáticas.
 - Nueva pregunta o tarjeta base: `src/data/questions.ts` o `src/data/cards.ts`. Si su código de tema no tiene página propia, agregarlo a `TOPIC_ALIAS`.
 - Nueva colección: añadirla a `COLLECTIONS` (`src/lib/backends.ts:19`) y al tipo `Collection` en `src/lib/types.ts`.
+- Nuevo archivo estático que deba abrir sin conexión: ponerlo en `public/` y agregarlo a la lista del plugin `serviceWorker` en `vite.config.ts`.
 
 ### Pendientes conocidos
 - Datos del temario por confirmar con el facilitador (marcados en los apuntes): listado de pilares de Roquet García, "cap. III / art. 49" de la LGE, tema 4.2.10.
 - Las ediciones simultáneas de la **misma** página por ambas personas se resuelven con "gana la última"; no hay edición colaborativa carácter por carácter.
+- Las pruebas de iPhone/iPad se hicieron emulando el dispositivo en Chromium, no en el motor WebKit de Safari; falta probar en un iPhone real.
