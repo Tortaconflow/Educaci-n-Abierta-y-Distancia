@@ -15,7 +15,9 @@ Funciona como un cuaderno tipo Notion y además **crea cuestionarios, simulacros
 | **Infografías** | 10 infografías listas y 5 plantillas (línea del tiempo, pasos, conceptos, pilares, comparación). Se crean desde cero, desde un apunte o con IA, y se descargan en PNG. |
 | **Generar con IA** | Convierte un apunte o un texto pegado (lectura, diapositivas) en preguntas, tarjetas o una infografía. Todo se revisa antes de guardarlo. También hay generación **sin IA**. |
 | **Progreso compartido** | Dominio por unidad, temas a reforzar, racha de estudio, historial y duelos de ambas personas. |
-| **Inicio** | **Plan de hoy** (reparte los temas sin leer entre los días que faltan y se marca solo al cumplirse), cuenta regresiva a las entregas reales del curso y a la fecha del examen, tarjetas del día y siguiente tema por leer. |
+| **Inicio** | **Plan de hoy** (reparte los temas sin leer entre los días que faltan y se marca solo al cumplirse), cuenta regresiva a las entregas reales del curso y al ordinario, tarjetas del día y siguiente tema por leer. Si no se registra la fecha del examen, el plan apunta al **inicio de ordinarios del calendario oficial UABJO 2026-2027 (5 de enero de 2027)**. |
+| **Proyecto CÍDIKS** | Aterriza el curso en una propuesta real de oferta a distancia. Un diagnóstico de 8 preguntas (objetivo, público, horas, conexión, reconocimiento, tamaño, presupuesto, interacción) produce decisiones con reglas explícitas: tipo de oferta, modalidad, plataforma, tutoría, evaluación, normativa, sostenibilidad y riesgos. **Cada decisión cita los temas del programa que la justifican**, así que preparar la propuesta también es estudiar para el ordinario. Viene precargado con el caso del diplomado de 120 horas para docentes de telesecundaria y se guarda como página editable. Incluye 9 apuntes (P1–P9, con el puente a Tendencias Curriculares) y preguntas de aplicación para practicar la defensa. |
+| **Modo profe exigente** | En Cuestionarios y en Simulacro: preguntas de dificultad alta (datos literales, distractores que cambian un solo detalle y casos de aplicación), 40 preguntas en 35 minutos y sin retroalimentación hasta entregar. |
 
 El documento de diseño para retomar el proyecto sin leer todo el código está en [`elephant.md`](elephant.md) (método elephant-goldfish).
 
@@ -90,7 +92,7 @@ src/
   lib/             almacenamiento y sincronización, FSRS, generadores, IA, exportación
   components/      editor tipo Notion (BlockNote), infografías, tarjetas de pregunta, UI
   views/           Inicio, Apuntes, Cuestionarios, Simulacro y duelo, Tarjetas, Infografías,
-                   Generar, Progreso, Ajustes, Investigación
+                   Generar, Progreso, Proyecto CÍDIKS, Ajustes, Investigación
 docs/              investigación de herramientas y SQL de Supabase
 scripts/           conversión del build a formato Artifact
 ```
@@ -99,13 +101,14 @@ scripts/           conversión del build a formato Artifact
 
 - **Apuntes base**: edita `src/data/notes/u1.md` … `u4.md`. Cada página empieza con
   `<!-- page id="u1-01" code="1.1" title="…" -->`. Escribe definiciones como `- **Término**: definición` para que se conviertan en tarjetas y preguntas automáticas.
-- **Preguntas base**: `src/data/questions.ts` (`mc(...)` para opción múltiple, `vf(...)` para verdadero/falso).
+- **Preguntas base**: `src/data/questions.ts` (`mc(...)` para opción múltiple, `vf(...)` para verdadero/falso). Las del modo profe exigente están en `src/data/questions-hard.ts` (`difficulty: "alta"`) y las de aplicación del proyecto en `src/data/questions-cidiks.ts` (etiqueta `cidiks`).
+- **Proyecto CÍDIKS**: apuntes en `src/data/notes/cidiks.md`; las reglas del asistente en `src/lib/cidiks.ts` (función `recommend`). Los datos privados del diplomado (contenidos, precios, contactos) no van en este repositorio, que es público: agrégalos dentro de la app, donde se guardan en el espacio compartido.
 - **Tarjetas base**: `src/data/cards.ts`.
 - **Infografías base**: `src/data/infographics.ts`.
 
 ## Aviso sobre el contenido
 
-Los apuntes resumen las lecturas del programa y fuentes públicas consultadas en noviembre de 2026. Los datos que conviene confirmar con el facilitador (artículos de ley citados en el programa, el listado de pilares de Roquet García, el tema 4.2.10) están marcados dentro de cada página.
+Los apuntes resumen las lecturas del programa y fuentes públicas consultadas en noviembre y diciembre de 2026. Las fechas de ordinarios vienen del [Calendario Escolar Semestral 2026-2027, Nivel Superior](https://www.uabjo.mx/calendario-semestral-2026-2027-nivel-superior) de la UABJO; el día exacto del examen lo fija el facilitador y se registra en *Ajustes*. Los datos que conviene confirmar con el facilitador (artículos de ley citados en el programa, el listado de pilares de Roquet García, el tema 4.2.10) están marcados dentro de cada página.
 
 ## Tecnologías
 
