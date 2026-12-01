@@ -1,6 +1,6 @@
 # Cuaderno EAD — documento de diseño (elephant.md)
 
-> Verificado contra el commit `9667906` de la rama `claude/intelligent-galileo-5rqoxm`, con el árbol de trabajo limpio (sin cambios sin confirmar), el 1 de diciembre de 2026. Las citas usan `ruta:línea` de ese commit.
+> Citas verificadas contra el código del commit `9667906` (rama `claude/intelligent-galileo-5rqoxm`, árbol limpio) el 1 de diciembre de 2026. Los commits posteriores que solo agregan este documento y su enlace en el README no cambian ninguna línea citada; si un commit toca `src/`, hay que volver a verificar. Las citas usan `ruta:línea`.
 
 ## The Problem — el problema
 
@@ -93,6 +93,7 @@ Interfaz `Backend` con `start(onDocs, onStatus)`, `put`, `remove`. El store elig
 ### Mapa de archivos
 | Ruta | Responsabilidad |
 | --- | --- |
+| `README.md` | Guía de uso para las personas (funciones, modos de guardado, publicación) |
 | `index.html` | Documento de la web: título y fuentes de Google Fonts |
 | `src/main.tsx` | Arranque de React y proveedores |
 | `src/App.tsx` | Barra lateral, árbol de páginas, búsqueda, rutas, diálogo de persona |
