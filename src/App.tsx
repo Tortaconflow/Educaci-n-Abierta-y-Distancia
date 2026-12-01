@@ -16,6 +16,7 @@ import Generate from "./views/Generate";
 import ProgressView from "./views/ProgressView";
 import Settings from "./views/Settings";
 import About from "./views/About";
+import Cidiks from "./views/Cidiks";
 
 const NoteView = lazy(() => import("./views/NoteView"));
 
@@ -28,6 +29,7 @@ const NAV = [
   { id: "infografias", label: "Infografías", icon: "image" },
   { id: "generar", label: "Generar con IA", icon: "sparkles" },
   { id: "progreso", label: "Progreso compartido", icon: "chart" },
+  { id: "cidiks", label: "Proyecto CÍDIKS", icon: "flag" },
 ] as const;
 
 export default function App() {
@@ -62,6 +64,7 @@ export default function App() {
       case "progreso": return <ProgressView go={go} />;
       case "ajustes": return <Settings go={go} />;
       case "acerca": return <About go={go} />;
+      case "cidiks": return <Cidiks go={go} />;
       default: return <Home go={go} />;
     }
   })();

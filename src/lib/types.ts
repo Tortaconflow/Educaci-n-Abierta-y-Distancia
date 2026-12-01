@@ -37,6 +37,11 @@ export interface Question {
   answer: number; // índice de la opción correcta
   explanation: string;
   source?: "base" | "ia" | "apuntes" | "manual";
+  /** Etiquetas libres, p. ej. "cidiks" para las preguntas de aplicación del proyecto. */
+  tags?: string[];
+  /** "alta" = preguntas del modo profe exigente. */
+  difficulty?: "alta";
+  kind?: "literal" | "trampa" | "aplicacion";
 }
 
 export interface Flashcard {

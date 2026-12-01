@@ -129,12 +129,28 @@ export const KEY_DATES: KeyDate[] = [
   { date: "2026-10-21", label: "Inicio de la Unidad III", unit: 3 },
   { date: "2026-11-11", label: "Entrega de los cuatro instrumentos de evaluación (23:59 h)", unit: 3 },
   { date: "2026-12-09", label: "Entrega de la exposición en Genially (23:59 h)", unit: 4 },
+  // Calendario Escolar Semestral 2026-2027, Nivel Superior (Dirección de Servicios Escolares, UABJO)
+  { date: "2026-11-30", label: "Semana de parciales UABJO (30 nov – 5 dic)" },
+  { date: "2026-12-12", label: "Fin de curso (calendario UABJO)" },
+  { date: "2026-12-18", label: "Vacaciones (18 dic – 3 ene)" },
+  { date: "2027-01-05", label: "Inicio de ordinarios (5 – 16 ene; el día exacto lo fija el facilitador)" },
+  { date: "2027-01-16", label: "Fin de ordinarios" },
+  { date: "2027-01-18", label: "Extraordinarios (18 – 23 ene)" },
 ];
+
+/** Objetivo del plan de estudio mientras no se registre la fecha exacta del examen. */
+export const DEFAULT_EXAM = { date: "2027-01-05", label: "Inicio de ordinarios" };
+
+export const CALENDAR_SOURCE = {
+  label: "Calendario Escolar Semestral 2026-2027, Nivel Superior (UABJO)",
+  url: "https://www.uabjo.mx/calendario-semestral-2026-2027-nivel-superior",
+};
 
 export const RESOURCES = [
   { label: "Conferencia del Dr. Lorenzo García Aretio (Cátedra UNESCO de EaD, 2012)", url: "https://youtu.be/VDCs7QXii2s" },
   { label: "MéxicoX / Aprende (cursos en línea de la SEP)", url: "https://mexicox.gob.mx" },
   { label: "Google Classroom", url: "https://classroom.google.com" },
+  { label: "Calendario Escolar Semestral 2026-2027, Nivel Superior (UABJO)", url: "https://www.uabjo.mx/calendario-semestral-2026-2027-nivel-superior" },
 ];
 
 export const FILMS = [

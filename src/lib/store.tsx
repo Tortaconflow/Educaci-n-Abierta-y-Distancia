@@ -16,6 +16,8 @@ import {
 import type { Attempt, Collection, Duel, Flashcard, Infographic, Meta, PageDoc, PersonId, Progress, Question, SyncState } from "./types";
 import { BASE_PAGES, BASE_PAGE_IDS } from "../data/pages";
 import { BASE_QUESTIONS } from "../data/questions";
+import { CIDIKS_QUESTIONS } from "../data/questions-cidiks";
+import { HARD_QUESTIONS } from "../data/questions-hard";
 import { BASE_CARDS } from "../data/cards";
 import { BASE_INFOGRAPHICS } from "../data/infographics";
 import { cardsFromPage, questionsFromPages } from "./generators";
@@ -343,7 +345,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const restorePage = useCallback((id: string) => write("pages", id, null), [write]);
 
   /* ---------- preguntas, tarjetas e infografías ---------- */
-  const questions = useMemo(() => [...BASE_QUESTIONS, ...(Object.values(docs.questions) as unknown as Question[])], [docs.questions]);
+  const questions = useMemo(() => [...BASE_QUESTIONS, ...CIDIKS_QUESTIONS, ...HARD_QUESTIONS, ...(Object.values(docs.questions) as unknown as Question[])], [docs.questions]);
   const noteQuestions = useMemo(() => questionsFromPages(pages.filter(isStudyPage)), [pages]);
   const addQuestions = useCallback((qs: Question[]) => qs.forEach((q) => write("questions", q.id, q as unknown as Record<string, unknown>)), [write]);
   const deleteQuestion = useCallback((id: string) => write("questions", id, null), [write]);

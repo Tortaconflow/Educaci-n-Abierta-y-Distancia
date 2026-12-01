@@ -8,7 +8,7 @@ import { weightedPick } from "../lib/generators";
 import { pct, shuffle } from "../lib/util";
 import type { Question } from "../lib/types";
 
-type Mode = "inteligente" | "aleatorio" | "errores";
+type Mode = "inteligente" | "aleatorio" | "errores" | "dificiles";
 
 export default function Quiz({ go }: { go: (r: string) => void }) {
   const { questions, noteQuestions, qstats, me, recordAttempt } = useStore();
@@ -16,15 +16,18 @@ export default function Quiz({ go }: { go: (r: string) => void }) {
   const [units, setUnits] = useState<number[]>(intent?.unit ? [intent.unit] : [1, 2, 3, 4]);
   const [topic, setTopic] = useState<string>(intent?.topic ?? "");
   const [count, setCount] = useState(10);
-  const [mode, setMode] = useState<Mode>(intent?.mode === "errores" ? "errores" : "inteligente");
+  const [mode, setMode] = useState<Mode>(intent?.mode ?? "inteligente");
+  const [tag, setTag] = useState<string>(intent?.tag ?? "");
   const [withNotes, setWithNotes] = useState(true);
   const [run, setRun] = useState<{ qs: Question[]; i: number; answers: (number | undefined)[]; start: number } | null>(null);
   const [done, setDone] = useState(false);
 
   const pool = useMemo(() => {
-    const all = [...questions, ...(withNotes ? noteQuestions : [])].filter((q) => units.includes(q.unit));
+    let all = [...questions, ...(withNotes ? noteQuestions : [])].filter((q) => units.includes(q.unit));
+    if (tag) all = all.filter((q) => q.tags?.includes(tag));
     return topic ? all.filter((q) => q.topic === topic || q.topic.startsWith(topic + ".")) : all;
-  }, [questions, noteQuestions, withNotes, units, topic]);
+  }, [questions, noteQuestions, withNotes, units, topic, tag]);
+  const hardPool = pool.filter((q) => q.difficulty === "alta");
   const myStats = me ? qstats[me] : {};
   const wrongPool = pool.filter((q) => (myStats[q.id]?.bad ?? 0) > (myStats[q.id]?.ok ?? 0));
   const topics = useMemo(() => [...new Set([...questions, ...noteQuestions].filter((q) => units.includes(q.unit)).map((q) => q.topic))].sort((a, b) => a.localeCompare(b, "es", { numeric: true })), [questions, noteQuestions, units]);
@@ -34,6 +37,7 @@ export default function Quiz({ go }: { go: (r: string) => void }) {
     if (list) qs = shuffle(list);
     else if (mode === "errores") qs = shuffle(wrongPool).slice(0, count);
     else if (mode === "aleatorio") qs = shuffle(pool).slice(0, count);
+    else if (mode === "dificiles") qs = weightedPick(hardPool, count, myStats);
     else qs = weightedPick(pool, count, myStats);
     if (!qs.length) return;
     setRun({ qs, i: 0, answers: [], start: Date.now() });
@@ -130,7 +134,7 @@ export default function Quiz({ go }: { go: (r: string) => void }) {
     );
   }
 
-  const available = mode === "errores" ? wrongPool.length : pool.length;
+  const available = mode === "errores" ? wrongPool.length : mode === "dificiles" ? hardPool.length : pool.length;
   return (
     <div className="content narrow">
       <header className="stack" style={{ gap: 6 }}>
@@ -139,6 +143,13 @@ export default function Quiz({ go }: { go: (r: string) => void }) {
         <p className="muted">Cada respuesta muestra la explicación y el apunte del tema. Tus resultados alimentan el repaso inteligente y el tablero de progreso.</p>
       </header>
       <section className="panel stack" style={{ gap: 16 }}>
+        {tag && (
+          <div className="chips">
+            <button className="chip" aria-pressed onClick={() => setTag("")}>
+              Solo preguntas de aplicación {tag === "cidiks" ? "(Proyecto CÍDIKS)" : `(${tag})`} <Icon name="x" size={14} className="" />
+            </button>
+          </div>
+        )}
         <div className="field">
           <span>Unidades</span>
           <div className="chips">
@@ -162,8 +173,9 @@ export default function Quiz({ go }: { go: (r: string) => void }) {
             <button className="chip" aria-pressed={mode === "inteligente"} onClick={() => setMode("inteligente")}>Repaso inteligente</button>
             <button className="chip" aria-pressed={mode === "aleatorio"} onClick={() => setMode("aleatorio")}>Aleatorio</button>
             <button className="chip" aria-pressed={mode === "errores"} onClick={() => setMode("errores")}>Solo mis errores ({wrongPool.length})</button>
+            <button className="chip" aria-pressed={mode === "dificiles"} onClick={() => setMode("dificiles")}>Profe exigente ({hardPool.length})</button>
           </div>
-          <small className="faint">{mode === "inteligente" ? "Prioriza preguntas que fallaste y las que nunca has visto." : mode === "errores" ? "Preguntas en las que llevas más fallas que aciertos." : "Selección al azar."}</small>
+          <small className="faint">{mode === "inteligente" ? "Prioriza preguntas que fallaste y las que nunca has visto." : mode === "errores" ? "Preguntas en las que llevas más fallas que aciertos." : mode === "dificiles" ? "Datos literales, trampas de un solo detalle y casos de aplicación." : "Selección al azar."}</small>
         </div>
         <div className="field">
           <span>Número de preguntas</span>

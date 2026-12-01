@@ -5,7 +5,8 @@ export interface Intent {
   topic?: string;
   unit?: number;
   pageId?: string;
-  mode?: "errores";
+  mode?: "errores" | "dificiles";
+  tag?: string;
 }
 const TTL_MS = 4000;
 const pending: Record<string, { intent: Intent; at: number }> = {};

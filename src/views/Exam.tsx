@@ -3,7 +3,8 @@ import { useStore } from "../lib/store";
 import { UNITS } from "../data/syllabus";
 import QuestionCard from "../components/QuestionCard";
 import { Avatar, ConfirmButton, Icon, useToast } from "../components/ui";
-import { assembleExam } from "../lib/generators";
+import { assembleExam, weightedPick } from "../lib/generators";
+import { shuffle } from "../lib/util";
 import { inClaudeViewer } from "../lib/backends";
 import { fmtDuration, pct, timeAgo } from "../lib/util";
 import type { Duel, PersonId, Question } from "../lib/types";
@@ -18,7 +19,7 @@ interface Run {
 }
 
 export default function Exam({ go, duelId }: { go: (r: string) => void; duelId?: string }) {
-  const { questions, noteQuestions, me, names, recordAttempt, duels, createDuel, submitDuel } = useStore();
+  const { questions, noteQuestions, me, names, recordAttempt, duels, createDuel, submitDuel, qstats } = useStore();
   const toast = useToast();
   const [units, setUnits] = useState([1, 2, 3, 4]);
   const [count, setCount] = useState(30);
@@ -36,6 +37,14 @@ export default function Exam({ go, duelId }: { go: (r: string) => void; duelId?:
   const build = () => assembleExam(pool, units, count, Date.now() % 2147483647);
 
   const startSolo = () => setRun({ qs: build(), answers: [], i: 0, start: Date.now(), minutes });
+  // Modo profe exigente: 40 preguntas en 35 minutos, sin preguntas automáticas de los apuntes.
+  // Hasta 25 difíciles (literales, con trampa y de aplicación) y el resto del banco, priorizando tus errores.
+  const startStrict = () => {
+    const stats = me ? qstats[me] : {};
+    const hard = weightedPick(questions.filter((q) => q.difficulty === "alta"), 25, stats);
+    const rest = weightedPick(questions.filter((q) => q.difficulty !== "alta" && !hard.includes(q)), 40 - hard.length, stats);
+    setRun({ qs: shuffle([...hard, ...rest]), answers: [], i: 0, start: Date.now(), minutes: 35 });
+  };
   const startDuel = () => {
     const qs = build();
     const d = createDuel({ title: `${units.length === 4 ? "Todo el curso" : units.map((u) => `U${UNITS[u - 1].roman}`).join(" + ")} · ${qs.length} preguntas`, questionIds: qs.map((q) => q.id), minutes });
@@ -232,6 +241,12 @@ export default function Exam({ go, duelId }: { go: (r: string) => void; duelId?:
             {!inClaudeViewer() && <button className="btn ghost" onClick={() => setPrinting(build())}><Icon name="print" className="" /> Versión imprimible</button>}
             <button className="btn" disabled={!available || !me} onClick={startDuel}><Icon name="duel" className="" /> Retar a {me ? names[me === "a" ? "b" : "a"] : "la otra"}</button>
             <button className="btn primary" disabled={!available || !me} onClick={startSolo}><Icon name="timer" className="" /> Simulacro</button>
+          </div>
+        </div>
+        <div className="notice bad row between" style={{ alignItems: "center" }}>
+          <span><b>Modo profe exigente:</b> 40 preguntas en 35 minutos, con datos literales (autores, años, artículos), distractores que cambian un solo detalle y casos de aplicación. Sin retroalimentación hasta entregar.</span>
+          <div className="row">
+            <button className="btn primary" disabled={!me} onClick={startStrict}><Icon name="flag" className="" /> Empezar</button>
           </div>
         </div>
       </section>

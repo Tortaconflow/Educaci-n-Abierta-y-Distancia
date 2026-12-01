@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useStore } from "../lib/store";
-import { KEY_DATES, UNITS } from "../data/syllabus";
+import { DEFAULT_EXAM, KEY_DATES, UNITS } from "../data/syllabus";
 import { dueToday } from "../lib/srs";
 import { masteryBy } from "../lib/stats";
 import { setIntent } from "../lib/intent";
@@ -25,12 +25,13 @@ export default function TodayPlan({ go }: { go: (r: string) => void }) {
 
     const target = meta.examDate
       ? { date: meta.examDate, label: meta.examLabel || "Examen" }
-      : (() => {
-          const next = KEY_DATES.find((d) => daysUntil(d.date) >= 0);
-          if (!next) return null;
-          const label = next.label.replace(/\s*\(.*\)$/, "");
-          return { date: next.date, label };
-        })();
+      : daysUntil(DEFAULT_EXAM.date) >= 0
+        ? DEFAULT_EXAM
+        : (() => {
+            const next = KEY_DATES.find((d) => daysUntil(d.date) >= 0);
+            if (!next) return null;
+            return { date: next.date, label: next.label.replace(/\s*\(.*\)$/, "") };
+          })();
     const days = target ? Math.max(1, daysUntil(target.date)) : 14;
 
     const study = pages
@@ -117,7 +118,7 @@ export default function TodayPlan({ go }: { go: (r: string) => void }) {
       </ul>
       {!meta.examDate && (
         <p className="faint" style={{ fontSize: "0.8rem" }}>
-          El plan reparte los temas hasta la próxima entrega. Para que lo calcule hasta el examen final, <a href="#ajustes">agrega la fecha del examen</a>.
+          El plan apunta al inicio de ordinarios según el calendario oficial de la UABJO (5 al 16 de enero). Cuando el facilitador confirme el día, <a href="#ajustes">regístralo en Ajustes</a>.
         </p>
       )}
     </section>
