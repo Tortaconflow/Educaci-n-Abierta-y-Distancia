@@ -41,7 +41,9 @@ function fromCard(c: Card): CardState {
 }
 
 export function review(state: CardState | undefined, grade: Grade, now = new Date()): CardState {
-  return fromCard(scheduler.next(toCard(state), now, grade).card);
+  const next = fromCard(scheduler.next(toCard(state), now, grade).card);
+  const first = state ? state.first_review : now.getTime();
+  return first ? { ...next, first_review: first } : next;
 }
 
 /** Texto del próximo intervalo para cada botón ("10 min", "3 d"). */
@@ -73,7 +75,7 @@ export function dueToday<T extends { id: string }>(cards: T[], state: Record<str
   const fresh = cards.filter((c) => !state[c.id] || state[c.id].reps === 0);
   const startOfDay = new Date(now);
   startOfDay.setHours(0, 0, 0, 0);
-  const introducedToday = Object.values(state).filter((s) => s.reps > 0 && s.last_review && s.last_review >= startOfDay.getTime() && s.reps === 1).length;
+  const introducedToday = Object.values(state).filter((s) => (s.first_review ?? (s.reps === 1 ? s.last_review : 0) ?? 0) >= startOfDay.getTime()).length;
   const newAllowed = Math.max(0, NEW_PER_DAY - introducedToday);
   return { reviews, fresh, newAllowed, total: reviews.length + Math.min(newAllowed, fresh.length) };
 }

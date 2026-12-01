@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
-import { pageForTopic, useStore } from "../lib/store";
+import { isStudyPage, pageForTopic, useStore } from "../lib/store";
 import NoteEditor from "../components/NoteEditor";
 import { Avatar, ConfirmButton, Icon, useToast } from "../components/ui";
 import { cardsFromPage, infographicFromPage } from "../lib/generators";
@@ -19,7 +19,7 @@ export default function NoteView({ id, go, theme }: { id: string; go: (r: string
 
   const subpages = useMemo(() => pages.filter((p) => p.parent === id), [pages, id]);
   const topicQs = useMemo(() => (page?.code && page.unit ? [...questions, ...noteQuestions].filter((q) => pageForTopic(pages, q.topic)?.id === page.id).length : 0), [page, pages, questions, noteQuestions]);
-  const topicCards = useMemo(() => (page ? cardsFromPage(page).length : 0), [page]);
+  const topicCards = useMemo(() => (page && isStudyPage(page) ? cardsFromPage(page).length : 0), [page]);
 
   if (!page) {
     return (

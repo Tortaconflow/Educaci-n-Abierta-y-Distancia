@@ -109,6 +109,47 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const backendRef = useRef<Backend | null>(null);
   const timers = useRef(new Map<string, number>());
 
+  // Escrituras que todavía no confirma el backend. Se superponen a lo que llega del servidor
+  // para que un cambio de la otra persona no "deshaga" en pantalla (ni pise al guardar) uno propio.
+  const pending = useRef(new Map<string, { col: Collection; id: string; data: Record<string, unknown> | null }>());
+
+  const overlay = useCallback((col: Collection, d: Docs): Docs => {
+    let merged: Docs | null = null;
+    for (const w of pending.current.values()) {
+      if (w.col !== col) continue;
+      merged ??= { ...d };
+      if (w.data) merged[w.id] = w.data;
+      else delete merged[w.id];
+    }
+    return merged ?? d;
+  }, []);
+
+  const send = useCallback((key: string) => {
+    const w = pending.current.get(key);
+    const b = backendRef.current;
+    if (!w || !b || timers.current.has(key)) return; // sin backend aún: se envía cuando conecte
+    const p = w.data ? b.put(w.col, w.id, w.data) : b.remove(w.col, w.id);
+    p.then(
+      () => {
+        if (pending.current.get(key) === w) pending.current.delete(key);
+      },
+      (e: unknown) => {
+        if (pending.current.get(key) === w) pending.current.delete(key);
+        setSync("error");
+        const code = (e as { code?: string })?.code;
+        setSyncDetail(
+          code === "invalid_argument"
+            ? "No tienes permiso para guardar en los datos compartidos (pide acceso de Colaborador)."
+            : code === "quota_exceeded"
+              ? "Se llenó el espacio de la base compartida. Borra contenido que ya no uses."
+              : e instanceof Error
+                ? e.message
+                : "No se pudo guardar.",
+        );
+      },
+    );
+  }, []);
+
   // Elegir backend: Artifact (db) → Supabase → local
   useEffect(() => {
     let cancelled = false;
@@ -126,53 +167,67 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setBackend(b);
       stop = b.start(
         (col, d) => {
-          setDocs((prev) => ({ ...prev, [col]: d }));
-          if (b.kind !== "local") lsSet(`ead:cache:${col}`, d);
+          const merged = overlay(col, d);
+          setDocs((prev) => ({ ...prev, [col]: merged }));
+          if (b.kind !== "local") lsSet(`ead:cache:${col}`, merged);
         },
         (s, detail) => {
           setSync(s);
           setSyncDetail(detail);
         },
       );
+      // Lo que se escribió antes de conectar (p. ej. los nombres en la bienvenida)
+      for (const key of [...pending.current.keys()]) send(key);
     })();
     return () => {
       cancelled = true;
       stop?.();
     };
-  }, [supabase]);
+  }, [supabase, overlay, send]);
 
   /* ---------- escritura ---------- */
-  const write = useCallback((col: Collection, id: string, data: Record<string, unknown> | null, delay = 0) => {
-    setDocs((prev) => {
-      const next = { ...prev[col] };
-      if (data) next[id] = data;
-      else delete next[id];
-      return { ...prev, [col]: next };
-    });
-    const key = `${col}/${id}`;
-    const run = () => {
-      timers.current.delete(key);
-      const b = backendRef.current;
-      if (!b) return;
-      const p = data ? b.put(col, id, data) : b.remove(col, id);
-      p.catch((e: unknown) => {
-        setSync("error");
-        const code = (e as { code?: string })?.code;
-        setSyncDetail(
-          code === "invalid_argument"
-            ? "No tienes permiso para guardar en los datos compartidos (pide acceso de Colaborador)."
-            : code === "quota_exceeded"
-              ? "Se llenó el espacio de la base compartida. Borra contenido que ya no uses."
-              : e instanceof Error
-                ? e.message
-                : "No se pudo guardar.",
-        );
+  const write = useCallback(
+    (col: Collection, id: string, data: Record<string, unknown> | null, delay = 0) => {
+      setDocs((prev) => {
+        const next = { ...prev[col] };
+        if (data) next[id] = data;
+        else delete next[id];
+        return { ...prev, [col]: next };
       });
+      const key = `${col}/${id}`;
+      pending.current.set(key, { col, id, data });
+      window.clearTimeout(timers.current.get(key));
+      timers.current.delete(key);
+      if (delay)
+        timers.current.set(
+          key,
+          window.setTimeout(() => {
+            timers.current.delete(key);
+            send(key);
+          }, delay),
+        );
+      else send(key);
+    },
+    [send],
+  );
+
+  // Al cerrar o esconder la pestaña, enviar lo que esté esperando su pausa
+  useEffect(() => {
+    const flushAll = () => {
+      for (const [key, t] of timers.current) {
+        window.clearTimeout(t);
+        timers.current.delete(key);
+        send(key);
+      }
     };
-    window.clearTimeout(timers.current.get(key));
-    if (delay) timers.current.set(key, window.setTimeout(run, delay));
-    else run();
-  }, []);
+    const onHide = () => document.visibilityState === "hidden" && flushAll();
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", flushAll);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", flushAll);
+    };
+  }, [send]);
 
   /* ---------- meta y personas ---------- */
   const meta: Meta = useMemo(() => {
@@ -228,14 +283,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   /* ---------- preguntas, tarjetas e infografías ---------- */
   const questions = useMemo(() => [...BASE_QUESTIONS, ...(Object.values(docs.questions) as unknown as Question[])], [docs.questions]);
-  const noteQuestions = useMemo(() => questionsFromPages(pages.filter((p) => p.unit && p.parent)), [pages]);
+  const noteQuestions = useMemo(() => questionsFromPages(pages.filter(isStudyPage)), [pages]);
   const addQuestions = useCallback((qs: Question[]) => qs.forEach((q) => write("questions", q.id, q as unknown as Record<string, unknown>)), [write]);
   const deleteQuestion = useCallback((id: string) => write("questions", id, null), [write]);
 
   const cards = useMemo(() => {
     const seen = new Set<string>();
     const out: Flashcard[] = [];
-    for (const c of [...BASE_CARDS, ...(Object.values(docs.cards) as unknown as Flashcard[]), ...pages.filter((p) => p.unit && p.parent).flatMap(cardsFromPage)]) {
+    for (const c of [...BASE_CARDS, ...(Object.values(docs.cards) as unknown as Flashcard[]), ...pages.filter(isStudyPage).flatMap(cardsFromPage)]) {
       if (seen.has(c.id)) continue;
       seen.add(c.id);
       out.push(c);
@@ -328,7 +383,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [me, write]);
 
   /* ---------- duelos ---------- */
-  const duels = useMemo(() => (Object.entries(docs.duels) as [string, unknown][]).map(([id, d]) => ({ ...(d as Duel), id })).sort((x, y) => y.createdAt - x.createdAt), [docs.duels]);
+  // Los resultados de un duelo salen del historial de cada persona (cada una escribe solo el suyo),
+  // así no se pisan si las dos entregan al mismo tiempo. `results` del documento queda como respaldo.
+  const duels = useMemo(
+    () =>
+      (Object.entries(docs.duels) as [string, unknown][])
+        .map(([id, d]) => {
+          const duel = { ...(d as Duel), id };
+          const results = { ...(duel.results ?? {}) };
+          for (const p of ["a", "b"] as PersonId[]) {
+            const at = progress[p].attempts.find((x) => x.duelId === id);
+            if (at) results[p] = { correct: at.correct, total: at.total, durationSec: at.durationSec, date: at.date };
+          }
+          return { ...duel, results };
+        })
+        .sort((x, y) => y.createdAt - x.createdAt),
+    [docs.duels, progress],
+  );
   const createDuel = useCallback(
     (d: Omit<Duel, "id" | "createdAt" | "createdBy" | "results">) => {
       if (!me) return null;
@@ -430,6 +501,12 @@ const TOPIC_ALIAS: Record<string, string> = {
   "4.2.9": "4.2.7",
   "4.1.1": "4.1",
 };
+
+/** Páginas de las que salen tarjetas y preguntas automáticas: temas del programa y páginas propias
+ *  dentro de una unidad. Se excluyen guías de procedimiento (p. ej. la de la exposición). */
+export function isStudyPage(p: PageDoc) {
+  return !!(p.unit && p.parent && (p.code || p.custom));
+}
 
 export function pageForTopic(pages: PageDoc[], topic: string): PageDoc | undefined {
   const code = TOPIC_ALIAS[topic] ?? topic;

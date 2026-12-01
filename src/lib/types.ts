@@ -100,6 +100,8 @@ export interface CardState {
   lapses: number;
   state: number;
   last_review?: number;
+  /** Primera vez que se estudió (para el límite de nuevas por día). */
+  first_review?: number;
 }
 
 export interface Progress {

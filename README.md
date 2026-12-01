@@ -8,14 +8,14 @@ Funciona como un cuaderno tipo Notion y además **crea cuestionarios, simulacros
 
 | Sección | Qué hace |
 | --- | --- |
-| **Apuntes** | 42 páginas con los temas del programa (Unidades I a IV), la guía del curso y una página por unidad con fechas y criterios. Editor por bloques: escribe `/` para insertar títulos, listas, tablas, casillas o citas. Se pueden crear páginas y subpáginas propias. |
+| **Apuntes** | 43 páginas: los temas del programa (Unidades I a IV) y una guía para la exposición de la Unidad IV, más la guía del curso y una página por unidad con fechas y criterios. Editor por bloques: escribe `/` para insertar títulos, listas, tablas, casillas o citas. Se pueden crear páginas y subpáginas propias. |
 | **Cuestionarios** | ≈130 preguntas del temario con explicación y enlace al apunte. Modos: repaso inteligente (prioriza errores y preguntas no vistas), aleatorio y solo errores. Botón «Practicar» en cada tema. |
 | **Simulacro y duelo** | Examen con tiempo y sin retroalimentación hasta entregar. En **duelo** ambas personas responden el mismo examen y se comparan aciertos y tiempo. Versión imprimible con clave de respuestas (solo en la versión web). |
 | **Tarjetas** | ≈60 tarjetas base más las que salen solas de los apuntes (cada línea `**Término**: definición`). Repetición espaciada **FSRS** con calendario independiente por persona y máximo 20 nuevas al día. |
 | **Infografías** | 10 infografías listas y 5 plantillas (línea del tiempo, pasos, conceptos, pilares, comparación). Se crean desde cero, desde un apunte o con IA, y se descargan en PNG. |
 | **Generar con IA** | Convierte un apunte o un texto pegado (lectura, diapositivas) en preguntas, tarjetas o una infografía. Todo se revisa antes de guardarlo. También hay generación **sin IA**. |
 | **Progreso compartido** | Dominio por unidad, temas a reforzar, racha de estudio, historial y duelos de ambas personas. |
-| **Inicio** | Cuenta regresiva a las entregas reales del curso y a la fecha del examen, tarjetas del día y siguiente tema por leer. |
+| **Inicio** | **Plan de hoy** (reparte los temas sin leer entre los días que faltan y se marca solo al cumplirse), cuenta regresiva a las entregas reales del curso y a la fecha del examen, tarjetas del día y siguiente tema por leer. |
 
 La investigación de herramientas similares (Notion, NotebookLM, Anki, Quizlet, Knowt, RemNote, Kahoot, Piktochart y otras) que guió el diseño está en [`docs/investigacion-herramientas.md`](docs/investigacion-herramientas.md).
 

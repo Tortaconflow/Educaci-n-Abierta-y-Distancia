@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useStore } from "../lib/store";
 import { COURSE, KEY_DATES, UNITS } from "../data/syllabus";
 import { Avatar, Bar, Icon } from "../components/ui";
+import TodayPlan from "../components/TodayPlan";
 import { daysUntil, fmtDate, timeAgo } from "../lib/util";
 import { dueToday, isMastered } from "../lib/srs";
 import { masteryBy } from "../lib/stats";
@@ -40,6 +41,8 @@ export default function Home({ go }: { go: (r: string) => void }) {
         <h1>{greet}{me ? `, ${names[me]}` : ""}</h1>
         <p className="muted">Educación Abierta y a Distancia · {COURSE.clave} · 7° semestre. Tu avance: {readCount} de {studyPages.length} temas leídos.</p>
       </header>
+
+      <TodayPlan go={go} />
 
       {pendingDuel && (
         <a className="notice info row between" href={`#duelo-${pendingDuel.id}`} style={{ textDecoration: "none", color: "var(--fg)" }}>

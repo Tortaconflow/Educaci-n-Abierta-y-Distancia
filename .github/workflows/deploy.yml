@@ -2,7 +2,8 @@ name: Publicar en GitHub Pages
 
 on:
   push:
-    branches: [main]
+    # main y la rama de trabajo actual (hoy es la rama por defecto del repositorio)
+    branches: [main, "claude/intelligent-galileo-5rqoxm"]
   workflow_dispatch:
 
 permissions:
